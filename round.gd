@@ -2,7 +2,7 @@ extends Node
 # منطق الجولة: المضيف هو الحكم. ويشمل الخصم الآلي للتجربة الفردية
 
 const ROUND_SECONDS: float = 60.0   # مؤقت إلى أن نضيف المناطق الآمنة
-const WINDOW: float = 0.8           # مهلة زر «تم كشفك!»
+const WINDOW: float = 1.2           # مهلة زر «تم كشفك!»
 const TOLERANCE: float = 0.15       # سماحية تأخر الشبكة
 const CATCH_DISTANCE: float = 1.5
 const STUN: float = 1.5

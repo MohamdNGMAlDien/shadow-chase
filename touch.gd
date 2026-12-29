@@ -23,7 +23,14 @@ func set_action(text: String) -> void:
 
 
 func _action_center() -> Vector2:
+	# زر الكشف كبير وفي الوسط ليسهل اللحاق به
+	if _action == "تم كشفك!":
+		return Vector2(size.x * 0.5, size.y * 0.68)
 	return size - Vector2(200, 180)
+
+
+func _action_radius() -> float:
+	return 140.0 if _action == "تم كشفك!" else ACTION_RADIUS
 
 
 func take_look() -> Vector2:
@@ -37,7 +44,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		# زر التفاعل يستجيب لأي إصبع حتى أثناء المشي
-		if event.pressed and _action != "" and event.position.distance_to(_action_center()) <= ACTION_RADIUS:
+		if event.pressed and _action != "" and event.position.distance_to(_action_center()) <= _action_radius():
 			action_pressed.emit()
 			return
 		if event.pressed:
@@ -66,9 +73,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw() -> void:
 	if _action != "":
 		var center: Vector2 = _action_center()
-		draw_circle(center, ACTION_RADIUS, Color(0.9, 0.6, 0.15, 0.85))
+		var radius: float = _action_radius()
+		var color := Color(0.9, 0.15, 0.1, 0.9) if _action == "تم كشفك!" else Color(0.9, 0.6, 0.15, 0.85)
+		draw_circle(center, radius, color)
 		var font: Font = get_theme_default_font()
-		draw_string(font, center + Vector2(-ACTION_RADIUS, 14), _action, HORIZONTAL_ALIGNMENT_CENTER, ACTION_RADIUS * 2.0, 40)
+		draw_string(font, center + Vector2(-radius, 14), _action, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, 40)
 	if _move_finger != -1:
 		draw_circle(_origin, RADIUS, Color(1, 1, 1, 0.12))
 		draw_circle(_knob, 45.0, Color(1, 1, 1, 0.45))

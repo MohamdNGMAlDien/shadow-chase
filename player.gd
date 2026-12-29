@@ -22,6 +22,8 @@ var body_material: StandardMaterial3D
 var is_bot: bool = false
 var bot_direction: Vector3 = Vector3.ZERO
 var is_hunter: bool = false
+var flashlight: SpotLight3D
+var target_pitch: float = 0.0
 var is_caught: bool = false
 var _frozen_until: int = 0
 var _boost_until: int = 0
@@ -132,6 +134,7 @@ func make_hunter() -> void:
 	light.light_energy = 4.0
 	light.light_color = Color(1.0, 0.95, 0.75)
 	model.add_child(light)
+	flashlight = light
 
 
 func set_caught() -> void:
@@ -181,6 +184,8 @@ func _physics_process(delta: float) -> void:
 		var weight: float = minf(delta * 15.0, 1.0)
 		position = position.lerp(target_position, weight)
 		model.rotation.y = lerp_angle(model.rotation.y, target_yaw, weight)
+		if flashlight != null:
+			flashlight.rotation.x = lerpf(flashlight.rotation.x, target_pitch, weight)
 		return
 
 	var direction: Vector3 = bot_direction
@@ -205,14 +210,23 @@ func _physics_process(delta: float) -> void:
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
 
-	if direction.length() > 0.05:
+	var pitch: float = 0.0
+	if is_hunter and not is_bot:
+		# الصياد يواجه اتجاه الكاميرا، فيتبعها الكشاف
+		if not is_caught:
+			model.rotation.y = lerp_angle(model.rotation.y, pivot.rotation.y, minf(14.0 * delta, 1.0))
+		pitch = pivot.rotation.x + 0.15
+		if flashlight != null:
+			flashlight.rotation.x = pitch
+	elif direction.length() > 0.05:
 		var yaw: float = atan2(-direction.x, -direction.z)
 		model.rotation.y = lerp_angle(model.rotation.y, yaw, minf(TURN_RATE * delta, 1.0))
 
-	_sync.rpc(position, model.rotation.y)
+	_sync.rpc(position, model.rotation.y, pitch)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _sync(new_position: Vector3, yaw: float) -> void:
+func _sync(new_position: Vector3, yaw: float, pitch: float) -> void:
+	target_pitch = pitch
 	target_position = new_position
 	target_yaw = yaw
