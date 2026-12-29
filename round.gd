@@ -3,6 +3,11 @@ extends Node
 
 const ROUND_SECONDS: float = 180.0
 const KEY_DELAY: float = 15.0       # بعد انطلاق الصياد
+const WINDOW: float = 1.2           # مهلة زر «تم كشفك!»
+const TOLERANCE: float = 0.15       # سماحية تأخر الشبكة
+const CATCH_DISTANCE: float = 1.5
+const STUN: float = 1.5
+const BOOST: float = 2.0
 const PICK_DISTANCE: float = 0.9
 const KEY_POINTS: Array = [Vector3(5.5, 0, 18), Vector3(10.5, 0, 22.5), Vector3(23, 0, 22), Vector3(18.5, 0, 18.5), Vector3(10.5, 0, 13.5), Vector3(5.5, 0, 9.5), Vector3(19.5, 0, 12.5), Vector3(23, 0, 11), Vector3(25.5, 0, 4.5), Vector3(14.5, 0, 8)]
 const ZONE_POINTS: Array = [Vector3(10.5, 0, 18), Vector3(6.5, 0, 23), Vector3(24.5, 0, 23), Vector3(19.5, 0, 23.5), Vector3(10.5, 0, 14), Vector3(10.5, 0, 8.5), Vector3(20.5, 0, 9), Vector3(23.5, 0, 14.5), Vector3(22.5, 0, 6)]
