@@ -287,6 +287,9 @@ func _catch_started(victim: int) -> void:
 		var player = _player(id)
 		if player != null:
 			player.freeze(WINDOW + TOLERANCE)
+	var lunger = _player(hunter_id)
+	if lunger != null:
+		lunger.act("Dodge_Forward", 0.6)
 	if victim == _local_id():
 		dodge_left = WINDOW
 	_say("انقضاض!", 1.0)
@@ -299,10 +302,11 @@ func _dodged(victim: int) -> void:
 	if player != null:
 		player.unfreeze()
 		player.boost(BOOST)
+		player.act("Unarmed_Melee_Attack_Punch_A", 0.6)
 	var hunter = _player(hunter_id)
 	if hunter != null:
 		hunter.freeze(STUN)
-		hunter.wobble()
+		hunter.act("Hit_A", STUN)
 	_say("صفعة! آآآه! 👋", 1.8)
 
 

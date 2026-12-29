@@ -18,7 +18,11 @@ var target_yaw: float = 0.0
 var hidden_in: Node3D = null
 var body_shape: CollisionShape3D
 var follow_camera: Camera3D
-var body_material: StandardMaterial3D
+var character: Node3D
+var animator: AnimationPlayer
+var _last_position: Vector3
+var _anim_speed: float = 0.0
+var _action_until: int = 0
 var is_bot: bool = false
 var bot_direction: Vector3 = Vector3.ZERO
 var is_hunter: bool = false
@@ -51,30 +55,64 @@ func _build_body() -> void:
 
 	model = Node3D.new()
 	add_child(model)
-
-	var material := StandardMaterial3D.new()
-	body_material = material
 	var id: int = int(str(name))
-	material.albedo_color = Color.from_hsv(fmod(id * 0.37, 1.0), 0.7, 0.95)
+	_set_character("Rogue_Hooded" if id % 2 == 1 else "Mage")
+	_last_position = position
 
-	var body := MeshInstance3D.new()
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.35
-	body_mesh.height = 1.5
-	body_mesh.material = material
-	body.mesh = body_mesh
-	body.position.y = 0.75
-	model.add_child(body)
 
-	# العينان تبينان اتجاه الوجه
-	for x in [-0.13, 0.13]:
-		var eye := MeshInstance3D.new()
-		var eye_mesh := SphereMesh.new()
-		eye_mesh.radius = 0.08
-		eye_mesh.height = 0.16
-		eye.mesh = eye_mesh
-		eye.position = Vector3(x, 1.2, -0.32)
-		model.add_child(eye)
+# شخصيات KayKit المجانية (رخصة CC0)
+func _set_character(file: String) -> void:
+	if character != null:
+		character.queue_free()
+	var scene: PackedScene = load("res://characters/" + file + ".glb")
+	character = scene.instantiate()
+	character.rotation.y = PI          # النموذج يواجه الجهة المعاكسة
+	character.scale = Vector3.ONE * 0.72
+	model.add_child(character)
+
+	# إخفاء الأسلحة والأدوات المرفقة بالنموذج
+	for mesh in character.find_children("*", "MeshInstance3D", true, false):
+		for word in ["Knife", "Crossbow", "Throwable", "Axe", "Shield", "Mug", "Spellbook", "Wand", "Staff"]:
+			if str(mesh.name).contains(word):
+				mesh.visible = false
+
+	animator = null
+	var found: Array[Node] = character.find_children("*", "AnimationPlayer", true, false)
+	if found.size() > 0:
+		animator = found[0]
+		for loop_name in ["Idle", "Walking_A", "Running_A"]:
+			if animator.has_animation(loop_name):
+				animator.get_animation(loop_name).loop_mode = Animation.LOOP_LINEAR
+		_play("Idle")
+
+
+func _play(animation: String) -> void:
+	if animator != null and animator.has_animation(animation) and animator.assigned_animation != animation:
+		animator.play(animation, 0.2)
+
+
+# حركة لمرة واحدة تمنع المشي والوقوف مؤقتاً
+func act(animation: String, seconds: float) -> void:
+	_action_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	if animator != null and animator.has_animation(animation):
+		animator.stop()
+		animator.play(animation, 0.1)
+
+
+# السرعة تُحسب من تغيّر الموقع، فتعمل للاعب المحلي والبعيد والآلي
+func _animate(delta: float) -> void:
+	var moved: Vector3 = position - _last_position
+	_last_position = position
+	moved.y = 0.0
+	_anim_speed = lerpf(_anim_speed, minf(moved.length() / delta, 8.0), minf(delta * 10.0, 1.0))
+	if is_caught or Time.get_ticks_msec() < _action_until:
+		return
+	if _anim_speed > 2.0:
+		_play("Running_A")
+	elif _anim_speed > 0.3:
+		_play("Walking_A")
+	else:
+		_play("Idle")
 
 
 func _build_camera() -> void:
@@ -127,7 +165,7 @@ func reset_to(pos: Vector3) -> void:
 
 func make_hunter() -> void:
 	is_hunter = true
-	body_material.albedo_color = Color(0.85, 0.1, 0.1)
+	_set_character("Barbarian")
 	var light := SpotLight3D.new()
 	light.position = Vector3(0, 1.2, -0.45)
 	light.spot_range = 9.0
@@ -140,8 +178,7 @@ func make_hunter() -> void:
 
 func set_caught() -> void:
 	is_caught = true
-	model.rotation.x = -PI / 2.0
-	model.position.y = 0.35
+	act("Death_A", 1.0)
 
 
 func set_safe() -> void:
@@ -149,12 +186,6 @@ func set_safe() -> void:
 	model.visible = false
 	body_shape.set_deferred("disabled", true)
 	velocity = Vector3.ZERO
-
-
-func wobble() -> void:
-	var tween := create_tween()
-	for angle in [0.4, -0.35, 0.25, -0.15, 0.0]:
-		tween.tween_property(model, "rotation:z", angle, 0.12)
 
 
 func enter_spot(spot: Node3D) -> void:
@@ -179,6 +210,11 @@ func leave_spot(spot: Node3D) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_move(delta)
+	_animate(delta)
+
+
+func _move(delta: float) -> void:
 	if hidden_in != null:
 		if is_local():
 			# داخل المخبأ: نظرة محدودة يميناً ويساراً فقط
