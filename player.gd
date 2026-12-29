@@ -2,6 +2,8 @@ extends CharacterBody3D
 # لاعب بحركة ثقيلة وكاميرا من منظور الشخص الثالث
 
 const SPEED: float = 3.6
+const HUNTER_SPEED: float = 4.0
+const BOT_SPEED: float = 3.3
 const ACCELERATION: float = 7.0   # قلّلها لحركة أثقل
 const BRAKING: float = 10.0
 const TURN_RATE: float = 6.0      # سرعة الالتفاف
@@ -16,6 +18,13 @@ var target_yaw: float = 0.0
 var hidden_in: Node3D = null
 var body_shape: CollisionShape3D
 var follow_camera: Camera3D
+var body_material: StandardMaterial3D
+var is_bot: bool = false
+var bot_direction: Vector3 = Vector3.ZERO
+var is_hunter: bool = false
+var is_caught: bool = false
+var _frozen_until: int = 0
+var _boost_until: int = 0
 
 
 func _ready() -> void:
@@ -23,7 +32,7 @@ func _ready() -> void:
 	collision_mask = 1 | 2    # يصطدم بالجدران وبالآخرين
 	target_position = position
 	_build_body()
-	if is_multiplayer_authority():
+	if is_local():
 		_build_camera()
 
 
@@ -41,7 +50,8 @@ func _build_body() -> void:
 	add_child(model)
 
 	var material := StandardMaterial3D.new()
-	var id: int = get_multiplayer_authority()
+	body_material = material
+	var id: int = int(str(name))
 	material.albedo_color = Color.from_hsv(fmod(id * 0.37, 1.0), 0.7, 0.95)
 
 	var body := MeshInstance3D.new()
@@ -86,13 +96,63 @@ func _build_camera() -> void:
 	follow_camera = camera
 
 
+func is_local() -> bool:
+	return is_multiplayer_authority() and not is_bot
+
+
+func freeze(seconds: float) -> void:
+	_frozen_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+
+
+func unfreeze() -> void:
+	_frozen_until = 0
+
+
+func is_frozen() -> bool:
+	return is_caught or Time.get_ticks_msec() < _frozen_until
+
+
+func boost(seconds: float) -> void:
+	_boost_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+
+
+func reset_to(pos: Vector3) -> void:
+	position = pos
+	target_position = pos
+	velocity = Vector3.ZERO
+
+
+func make_hunter() -> void:
+	is_hunter = true
+	body_material.albedo_color = Color(0.85, 0.1, 0.1)
+	var light := SpotLight3D.new()
+	light.position = Vector3(0, 1.2, -0.45)
+	light.spot_range = 9.0
+	light.spot_angle = 30.0
+	light.light_energy = 4.0
+	light.light_color = Color(1.0, 0.95, 0.75)
+	model.add_child(light)
+
+
+func set_caught() -> void:
+	is_caught = true
+	model.rotation.x = -PI / 2.0
+	model.position.y = 0.35
+
+
+func wobble() -> void:
+	var tween := create_tween()
+	for angle in [0.4, -0.35, 0.25, -0.15, 0.0]:
+		tween.tween_property(model, "rotation:z", angle, 0.12)
+
+
 func enter_spot(spot: Node3D) -> void:
 	hidden_in = spot
 	velocity = Vector3.ZERO
 	model.visible = false
 	body_shape.set_deferred("disabled", true)
 	position = spot.position
-	if is_multiplayer_authority():
+	if is_local():
 		spot.camera.rotation.y = spot.base_yaw
 		spot.camera.make_current()
 
@@ -103,13 +163,13 @@ func leave_spot(spot: Node3D) -> void:
 	target_position = position
 	model.visible = true
 	body_shape.set_deferred("disabled", false)
-	if is_multiplayer_authority():
+	if is_local():
 		follow_camera.make_current()
 
 
 func _physics_process(delta: float) -> void:
 	if hidden_in != null:
-		if is_multiplayer_authority():
+		if is_local():
 			# داخل المخبأ: نظرة محدودة يميناً ويساراً فقط
 			var turn: float = touch.take_look().x * LOOK_SPEED
 			var base: float = hidden_in.base_yaw
@@ -123,15 +183,23 @@ func _physics_process(delta: float) -> void:
 		model.rotation.y = lerp_angle(model.rotation.y, target_yaw, weight)
 		return
 
-	var look: Vector2 = touch.take_look()
-	pivot.rotation.y -= look.x * LOOK_SPEED
-	pivot.rotation.x = clampf(pivot.rotation.x - look.y * LOOK_SPEED, -0.8, 0.2)
-
-	var input: Vector2 = touch.move
-	var direction := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, pivot.rotation.y)
-	var rate: float = ACCELERATION if input.length() > 0.05 else BRAKING
+	var direction: Vector3 = bot_direction
+	if not is_bot:
+		var look: Vector2 = touch.take_look()
+		pivot.rotation.y -= look.x * LOOK_SPEED
+		pivot.rotation.x = clampf(pivot.rotation.x - look.y * LOOK_SPEED, -0.8, 0.2)
+		var input: Vector2 = touch.move
+		direction = Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, pivot.rotation.y)
+	if is_frozen():
+		direction = Vector3.ZERO
+	var speed: float = HUNTER_SPEED if is_hunter else SPEED
+	if is_bot:
+		speed = BOT_SPEED
+	if Time.get_ticks_msec() < _boost_until:
+		speed *= 1.5
+	var rate: float = ACCELERATION if direction.length() > 0.05 else BRAKING
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	flat = flat.move_toward(direction * SPEED, rate * delta)
+	flat = flat.move_toward(direction * speed, rate * delta)
 	velocity.x = flat.x
 	velocity.z = flat.z
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta

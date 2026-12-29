@@ -7,10 +7,16 @@ const PlayerScript = preload("res://player.gd")
 const TouchScript = preload("res://touch.gd")
 const SpotScript = preload("res://hiding_spot.gd")
 const PeekScript = preload("res://peek.gd")
+const RoundScript = preload("res://round.gd")
+const BOT_ID: int = 2
 const REACH: float = 1.3
 
 var spots: Array = []
 var peek: Control
+var game: Node
+var blindfold: ColorRect
+var exit_button: Button
+var start_button: Button
 
 var players: Node3D
 var touch: Control
@@ -29,6 +35,10 @@ func _ready() -> void:
 	players.name = "Players"
 	add_child(players)
 	_build_ui()
+	game = RoundScript.new()
+	game.name = "Round"
+	game.main = self
+	add_child(game)
 	multiplayer.peer_connected.connect(_on_peer_joined)
 	multiplayer.peer_disconnected.connect(_despawn)
 	multiplayer.connected_to_server.connect(_on_connected)
@@ -96,6 +106,13 @@ func _build_ui() -> void:
 	peek.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(peek)
 
+	blindfold = ColorRect.new()
+	blindfold.color = Color.BLACK
+	blindfold.set_anchors_preset(Control.PRESET_FULL_RECT)
+	blindfold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	blindfold.visible = false
+	layer.add_child(blindfold)
+
 	touch = TouchScript.new()
 	touch.set_anchors_preset(Control.PRESET_FULL_RECT)
 	touch.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -117,7 +134,7 @@ func _build_ui() -> void:
 
 	menu = VBoxContainer.new()
 	menu.custom_minimum_size = Vector2(520, 0)
-	menu.add_theme_constant_override("separation", 18)
+	menu.add_theme_constant_override("separation", 14)
 	center.add_child(menu)
 
 	host_button = _button("إنشاء غرفة")
@@ -131,6 +148,49 @@ func _build_ui() -> void:
 
 	join_button = _button("انضمام")
 	join_button.pressed.connect(_join)
+
+	_button("تجربة: أنت الضحية").pressed.connect(_solo.bind(false))
+	_button("تجربة: أنت الصياد").pressed.connect(_solo.bind(true))
+
+	exit_button = _corner_button(layer, "خروج")
+	exit_button.pressed.connect(_leave_game)
+	start_button = _corner_button(layer, "ابدأ المطاردة")
+	start_button.pressed.connect(_start_chase)
+
+
+func _corner_button(layer: CanvasLayer, text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.position = Vector2(30, 90)
+	button.custom_minimum_size = Vector2(260, 80)
+	button.add_theme_font_size_override("font_size", 32)
+	button.visible = false
+	layer.add_child(button)
+	return button
+
+
+func _solo(as_hunter: bool) -> void:
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_start_game()
+	_spawn(BOT_ID, true)
+	game.bot_id = BOT_ID
+	exit_button.visible = true
+	game.start_round.rpc(1 if as_hunter else BOT_ID, 10.0)
+
+
+# في اللعب الجماعي: المضيف هو الصياد
+func _start_chase() -> void:
+	if players.get_child_count() < 2:
+		status.text = "انتظر انضمام لاعب آخر"
+		return
+	start_button.visible = false
+	multiplayer.multiplayer_peer.refuse_new_connections = true
+	game.start_round.rpc(1, 20.0)
+
+
+func _leave_game() -> void:
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	get_tree().reload_current_scene()
 
 
 func _button(text: String) -> Button:
@@ -154,6 +214,7 @@ func _host() -> void:
 			addresses.append(address)
 	status.text = "عنوانك: " + ("  |  ".join(addresses) if addresses.size() > 0 else "غير معروف")
 	_start_game()
+	start_button.visible = true
 
 
 func _join() -> void:
@@ -177,14 +238,14 @@ func _on_connected() -> void:
 
 
 func _on_failed() -> void:
-	multiplayer.multiplayer_peer = null
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	status.text = "فشل الاتصال، تأكد من العنوان والشبكة"
 	host_button.disabled = false
 	join_button.disabled = false
 
 
 func _on_server_left() -> void:
-	multiplayer.multiplayer_peer = null
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	get_tree().reload_current_scene()
 
 
@@ -194,14 +255,15 @@ func _start_game() -> void:
 	_spawn(multiplayer.get_unique_id())
 
 
-func _spawn(id: int) -> void:
+func _spawn(id: int, is_bot: bool = false) -> void:
 	if players.has_node(str(id)):
 		return
 	var player: CharacterBody3D = PlayerScript.new()
 	player.name = str(id)
 	player.touch = touch
 	player.position = Vector3((id % 3 - 1) * 1.0, 0.1, 9.0)
-	player.set_multiplayer_authority(id)
+	player.is_bot = is_bot
+	player.set_multiplayer_authority(1 if is_bot else id)
 	players.add_child(player)
 	# إن كان اللاعب مختبئاً قبل ظهوره عندنا
 	for spot in spots:
@@ -260,7 +322,9 @@ func _process(_delta: float) -> void:
 	var player: Node3D = _local_player()
 	if player == null:
 		return
-	if _spot_of(multiplayer.get_unique_id()) != -1:
+	if game.active:
+		touch.set_action(game.action_text(player))
+	elif _spot_of(multiplayer.get_unique_id()) != -1:
 		touch.set_action("اخرج")
 	elif _nearby_spot(player.position) != -1:
 		touch.set_action("اختبئ")
@@ -271,6 +335,8 @@ func _process(_delta: float) -> void:
 func _on_action() -> void:
 	var player: Node3D = _local_player()
 	if player == null:
+		return
+	if game.active and game.press(player):
 		return
 	if _spot_of(multiplayer.get_unique_id()) != -1:
 		_request_leave.rpc_id(1)
@@ -285,6 +351,8 @@ func _request_hide(index: int) -> void:
 	if not multiplayer.is_server() or index < 0 or index >= spots.size():
 		return
 	var id: int = multiplayer.get_remote_sender_id()
+	if game.active and (game.over or id == game.hunter_id or game.caught.has(id)):
+		return
 	var player: Node3D = players.get_node_or_null(str(id))
 	if player == null or spots[index].occupant != 0 or _spot_of(id) != -1:
 		return
@@ -315,5 +383,5 @@ func _set_occupant(index: int, id: int) -> void:
 		player.enter_spot(spot)
 	else:
 		player.leave_spot(spot)
-	if player.is_multiplayer_authority():
+	if player.is_local():
 		peek.show_kind(spot.kind if id != 0 else "")

@@ -10,7 +10,7 @@ func show_kind(new_kind: String) -> void:
 
 
 func _draw() -> void:
-	var dark := Color(0, 0, 0, 0.95)
+	var dark := Color(0, 0, 0, 1)
 	if kind == "wardrobe":
 		# شقوق باب الدولاب
 		var step: float = size.y / 7.0
