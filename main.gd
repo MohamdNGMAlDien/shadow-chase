@@ -31,6 +31,8 @@ func _ready() -> void:
 	_build_world()
 	_add_spot("wardrobe", Vector3(1.6, 0, 3.0))
 	_add_spot("bed", Vector3(-1.4, 0, -2.5))
+	_add_spot("wardrobe", Vector3(7.55, 0, -6.0))
+	_add_spot("bed", Vector3(-7.4, 0, 6.0))
 	players = Node3D.new()
 	players.name = "Players"
 	add_child(players)
@@ -57,25 +59,53 @@ func _build_world() -> void:
 	world_env.environment = env
 	add_child(world_env)
 
-	# الأرضية والسقف والجدران
-	_box(Vector3(4.4, 0.2, 22), Vector3(0, -0.1, 0), Color(0.35, 0.22, 0.14))
-	_box(Vector3(4.4, 0.2, 22), Vector3(0, 3.1, 0), Color(0.2, 0.2, 0.26))
-	_box(Vector3(0.2, 3, 22), Vector3(-2.1, 1.5, 0), Color(0.3, 0.35, 0.5))
-	_box(Vector3(0.2, 3, 22), Vector3(2.1, 1.5, 0), Color(0.3, 0.35, 0.5))
+	var floor_color := Color(0.35, 0.22, 0.14)
+	var ceiling_color := Color(0.2, 0.2, 0.26)
+	var wall_color := Color(0.3, 0.35, 0.5)
+
+	# الممر
+	_box(Vector3(4.4, 0.2, 22), Vector3(0, -0.1, 0), floor_color)
+	_box(Vector3(4.4, 0.2, 22), Vector3(0, 3.1, 0), ceiling_color)
 	_box(Vector3(4.4, 3, 0.2), Vector3(0, 1.5, -11), Color(0.45, 0.25, 0.3))
 	_box(Vector3(4.4, 3, 0.2), Vector3(0, 1.5, 11), Color(0.25, 0.4, 0.3))
+	# جدارا الممر مع فتحة باب في كل منهما
+	_box(Vector3(0.2, 3, 16.2), Vector3(-2.1, 1.5, -2.9), wall_color)
+	_box(Vector3(0.2, 3, 4.2), Vector3(-2.1, 1.5, 8.9), wall_color)
+	_box(Vector3(0.2, 3, 4.2), Vector3(2.1, 1.5, -8.9), wall_color)
+	_box(Vector3(0.2, 3, 16.2), Vector3(2.1, 1.5, 2.9), wall_color)
+	_box(Vector3(0.2, 0.8, 1.6), Vector3(-2.1, 2.6, 6), wall_color)
+	_box(Vector3(0.2, 0.8, 1.6), Vector3(2.1, 2.6, -6), wall_color)
+
+	# الغرفتان: اليسرى قرب البداية، واليمنى في العمق
+	for room in [Vector2(-1, 6), Vector2(1, -6)]:
+		var side: float = room.x
+		var z: float = room.y
+		var color := Color(0.42, 0.32, 0.45) if side < 0 else Color(0.28, 0.42, 0.4)
+		_box(Vector3(6, 0.2, 6), Vector3(side * 5.2, -0.1, z), floor_color.darkened(0.15))
+		_box(Vector3(6, 0.2, 6), Vector3(side * 5.2, 3.1, z), ceiling_color)
+		_box(Vector3(0.2, 3, 6), Vector3(side * 8.1, 1.5, z), color)
+		_box(Vector3(6, 3, 0.2), Vector3(side * 5.2, 1.5, z - 3.0), color)
+		_box(Vector3(6, 3, 0.2), Vector3(side * 5.2, 1.5, z + 3.0), color)
+		_lamp(Vector3(side * 5.2, 2.7, z))
 
 	# صناديق
-	_box(Vector3(1, 1, 1), Vector3(-1.4, 0.5, 2), Color(0.65, 0.45, 0.2))
-	_box(Vector3(1, 1, 1), Vector3(1.4, 0.5, -3), Color(0.65, 0.45, 0.2))
-	_box(Vector3(1, 1.4, 1), Vector3(-1.4, 0.7, -7), Color(0.55, 0.38, 0.18))
+	var crate := Color(0.65, 0.45, 0.2)
+	_box(Vector3(1, 1, 1), Vector3(-1.4, 0.5, 2), crate)
+	_box(Vector3(1, 1, 1), Vector3(1.4, 0.5, -3), crate)
+	_box(Vector3(1, 1.4, 1), Vector3(-1.4, 0.7, -7), crate.darkened(0.15))
+	_box(Vector3(1, 1.2, 1), Vector3(-5.0, 0.6, 3.6), crate)
+	_box(Vector3(1, 1.2, 1), Vector3(5.0, 0.6, -8.4), crate)
 
 	for z in [7.0, 0.0, -7.0]:
-		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(0, 2.7, z)
-		lamp.omni_range = 6.0
-		lamp.light_color = Color(1.0, 0.85, 0.6)
-		add_child(lamp)
+		_lamp(Vector3(0, 2.7, z))
+
+
+func _lamp(pos: Vector3) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.position = pos
+	lamp.omni_range = 6.0
+	lamp.light_color = Color(1.0, 0.85, 0.6)
+	add_child(lamp)
 
 
 func _box(size: Vector3, pos: Vector3, color: Color) -> void:
@@ -354,7 +384,7 @@ func _request_hide(index: int) -> void:
 	if not multiplayer.is_server() or index < 0 or index >= spots.size():
 		return
 	var id: int = multiplayer.get_remote_sender_id()
-	if game.active and (game.over or id == game.hunter_id or game.caught.has(id)):
+	if game.active and (game.over or id == game.hunter_id or game.is_done(id)):
 		return
 	var player: Node3D = players.get_node_or_null(str(id))
 	if player == null or spots[index].occupant != 0 or _spot_of(id) != -1:

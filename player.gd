@@ -25,6 +25,7 @@ var is_hunter: bool = false
 var flashlight: SpotLight3D
 var target_pitch: float = 0.0
 var is_caught: bool = false
+var is_safe: bool = false
 var _frozen_until: int = 0
 var _boost_until: int = 0
 
@@ -111,7 +112,7 @@ func unfreeze() -> void:
 
 
 func is_frozen() -> bool:
-	return is_caught or Time.get_ticks_msec() < _frozen_until
+	return is_caught or is_safe or Time.get_ticks_msec() < _frozen_until
 
 
 func boost(seconds: float) -> void:
@@ -141,6 +142,13 @@ func set_caught() -> void:
 	is_caught = true
 	model.rotation.x = -PI / 2.0
 	model.position.y = 0.35
+
+
+func set_safe() -> void:
+	is_safe = true
+	model.visible = false
+	body_shape.set_deferred("disabled", true)
+	velocity = Vector3.ZERO
 
 
 func wobble() -> void:
@@ -188,6 +196,8 @@ func _physics_process(delta: float) -> void:
 			flashlight.rotation.x = lerpf(flashlight.rotation.x, target_pitch, weight)
 		return
 
+	if is_safe and is_bot:
+		return
 	var direction: Vector3 = bot_direction
 	if not is_bot:
 		var look: Vector2 = touch.take_look()
@@ -207,7 +217,7 @@ func _physics_process(delta: float) -> void:
 	flat = flat.move_toward(direction * speed, rate * delta)
 	velocity.x = flat.x
 	velocity.z = flat.z
-	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
+	velocity.y = 0.0 if is_on_floor() or is_safe else velocity.y - GRAVITY * delta
 	move_and_slide()
 
 	var pitch: float = 0.0

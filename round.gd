@@ -1,7 +1,11 @@
 extends Node
 # منطق الجولة: المضيف هو الحكم. ويشمل الخصم الآلي للتجربة الفردية
 
-const ROUND_SECONDS: float = 60.0   # مؤقت إلى أن نضيف المناطق الآمنة
+const ROUND_SECONDS: float = 120.0
+const KEY_DELAY: float = 15.0       # بعد انطلاق الصياد
+const PICK_DISTANCE: float = 0.9
+const KEY_POINTS: Array = [Vector3(-4, 0, 4), Vector3(-6.5, 0, 8), Vector3(4, 0, -4), Vector3(6.5, 0, -8), Vector3(0, 0, -9), Vector3(0, 0, 0)]
+const ZONE_POINTS: Array = [Vector3(-7, 0, 4), Vector3(-4, 0, 8.2), Vector3(7, 0, -4), Vector3(4, 0, -8.2), Vector3(0, 0, -10), Vector3(1.3, 0, -9.5)]
 const WINDOW: float = 1.2           # مهلة زر «تم كشفك!»
 const TOLERANCE: float = 0.15       # سماحية تأخر الشبكة
 const CATCH_DISTANCE: float = 1.5
@@ -19,6 +23,15 @@ var message: String = ""
 var message_left: float = 0.0
 var dodge_left: float = 0.0
 var caught: Dictionary = {}
+var safe: Dictionary = {}
+var keys: Array = []                # مجسمات المفاتيح، و null بعد التقاطها
+var key_holders: Dictionary = {}
+var my_zone: Node3D = null
+
+# عند المضيف فقط
+var keys_spawned: bool = false
+var zones: Dictionary = {}
+var bot_leave_in: float = 2.0
 
 # عند المضيف فقط
 var pending_victim: int = 0
@@ -38,6 +51,10 @@ func _player(id: int):
 
 func _local_id() -> int:
 	return multiplayer.get_unique_id()
+
+
+func is_done(id: int) -> bool:
+	return caught.has(id) or safe.has(id)
 
 
 func _say(text: String, seconds: float = 2.0) -> void:
@@ -74,6 +91,9 @@ func _process(delta: float) -> void:
 			main.blindfold.visible = false
 		if multiplayer.is_server():
 			_host_update(delta)
+	for key in keys:
+		if key != null:
+			key.rotate_y(delta * 2.0)
 	_update_status()
 
 
@@ -88,6 +108,13 @@ func _update_status() -> void:
 			text = "اختبئ! الصياد ينطلق بعد " + str(ceili(wait_left))
 	else:
 		text = "الوقت المتبقي " + str(ceili(time_left))
+		var id: int = _local_id()
+		if safe.has(id):
+			text += "  |  أنت في أمان"
+		elif my_zone != null:
+			text += "  |  اذهب إلى الضوء الأخضر"
+		elif keys.size() > 0 and id != hunter_id:
+			text += "  |  التقط مفتاحاً"
 	main.status.text = text
 
 
@@ -104,6 +131,10 @@ func _host_update(delta: float) -> void:
 			_caught.rpc(victim)
 	elif time_left <= 0.0:
 		_finish.rpc("انتهى الوقت: نجت الضحية!")
+	if not over:
+		_update_goals()
+	if not over:
+		_check_end()
 	if bot_id != 0 and not over:
 		_bot_update()
 
@@ -112,7 +143,7 @@ func _host_update(delta: float) -> void:
 
 func action_text(player) -> String:
 	var id: int = _local_id()
-	if over or caught.has(id):
+	if over or is_done(id):
 		return ""
 	if dodge_left > 0.0:
 		return "تم كشفك!"
@@ -166,7 +197,7 @@ func _catch_target(distance: float) -> int:
 		return 0
 	for player in main.players.get_children():
 		var id: int = int(str(player.name))
-		if id == hunter_id or caught.has(id) or player.hidden_in != null:
+		if id == hunter_id or is_done(id) or player.hidden_in != null:
 			continue
 		if hunter.position.distance_to(player.position) <= distance and _can_see(hunter.position, player.position):
 			return id
@@ -287,12 +318,6 @@ func _caught(victim: int) -> void:
 		hunter.unfreeze()
 	_say("تم القبض!")
 	main.exit_button.visible = true
-	if multiplayer.is_server():
-		for other in main.players.get_children():
-			var id: int = int(str(other.name))
-			if id != hunter_id and not caught.has(id):
-				return
-		_finish.rpc("فاز الصياد!")
 
 
 @rpc("authority", "call_local", "reliable")
@@ -304,12 +329,173 @@ func _finish(text: String) -> void:
 	main.exit_button.visible = true
 
 
+# ---------- المفاتيح والمناطق الآمنة ----------
+
+func _victims() -> Array:
+	var ids: Array = []
+	for player in main.players.get_children():
+		var id: int = int(str(player.name))
+		if id != hunter_id:
+			ids.append(id)
+	return ids
+
+
+# المضيف: توزيع المفاتيح ثم مراقبة التقاطها والوصول للمناطق
+func _update_goals() -> void:
+	if not keys_spawned:
+		if wait_left > 0.0 or time_left > ROUND_SECONDS - KEY_DELAY:
+			return
+		keys_spawned = true
+		var key_points: Array = KEY_POINTS.duplicate()
+		var zone_points: Array = ZONE_POINTS.duplicate()
+		key_points.shuffle()
+		zone_points.shuffle()
+		var victims: Array = _victims()
+		for i in victims.size():
+			zones[victims[i]] = zone_points[i % zone_points.size()]
+		_spawn_keys.rpc(key_points.slice(0, victims.size()))
+		return
+	for id in _victims():
+		var player = _player(id)
+		if is_done(id) or player.hidden_in != null or id == pending_victim:
+			continue
+		if not key_holders.has(id):
+			for i in keys.size():
+				if keys[i] != null and _flat_distance(player.position, keys[i].position) < PICK_DISTANCE:
+					_key_taken.rpc(i, id)
+					if id != bot_id:
+						_show_zone.rpc_id(id, zones.get(id, ZONE_POINTS[0]))
+					break
+		elif _flat_distance(player.position, zones[id]) < PICK_DISTANCE:
+			_reached_safety.rpc(id)
+
+
+func _check_end() -> void:
+	var victims: Array = _victims()
+	for id in victims:
+		if not is_done(id):
+			return
+	var survivors: int = 0
+	for id in victims:
+		if safe.has(id):
+			survivors += 1
+	if survivors == 0:
+		_finish.rpc("فاز الصياد!")
+	elif survivors == victims.size():
+		_finish.rpc("نجت الضحية!")
+	else:
+		_finish.rpc("انتهت الجولة: نجا " + str(survivors) + " من " + str(victims.size()))
+
+
+func _glow(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if color.a < 1.0:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return material
+
+
+@rpc("authority", "call_local", "reliable")
+func _spawn_keys(points: Array) -> void:
+	for point in points:
+		var key := Node3D.new()
+		key.position = point
+		# حلقة وساق وسن
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.09
+		torus.outer_radius = 0.17
+		torus.material = _glow(Color(1.0, 0.85, 0.1))
+		ring.mesh = torus
+		ring.rotation.x = PI / 2.0
+		ring.position.y = 0.95
+		key.add_child(ring)
+		for part in [[Vector3(0.07, 0.35, 0.07), Vector3(0, 0.62, 0)], [Vector3(0.14, 0.07, 0.07), Vector3(0.09, 0.5, 0)]]:
+			var mesh := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = part[0]
+			box.material = torus.material
+			mesh.mesh = box
+			mesh.position = part[1]
+			key.add_child(mesh)
+		main.add_child(key)
+		keys.append(key)
+	_say("ظهرت المفاتيح!")
+
+
+@rpc("authority", "call_local", "reliable")
+func _key_taken(index: int, victim: int) -> void:
+	key_holders[victim] = true
+	if keys[index] != null:
+		keys[index].queue_free()
+		keys[index] = null
+	if victim == _local_id():
+		_say("ظهرت منطقتك الآمنة!")
+
+
+# يصل لصاحب المنطقة فقط
+@rpc("authority", "call_local", "reliable")
+func _show_zone(pos: Vector3) -> void:
+	my_zone = Node3D.new()
+	my_zone.position = pos
+	for part in [[0.8, 0.05, 0.03, 0.8], [0.25, 3.0, 1.5, 0.3]]:
+		var mesh := MeshInstance3D.new()
+		var cylinder := CylinderMesh.new()
+		cylinder.top_radius = part[0]
+		cylinder.bottom_radius = part[0]
+		cylinder.height = part[1]
+		cylinder.material = _glow(Color(0.2, 1.0, 0.4, part[3]))
+		mesh.mesh = cylinder
+		mesh.position.y = part[2]
+		my_zone.add_child(mesh)
+	main.add_child(my_zone)
+
+
+@rpc("authority", "call_local", "reliable")
+func _reached_safety(victim: int) -> void:
+	safe[victim] = true
+	var player = _player(victim)
+	if player != null:
+		player.set_safe()
+	if victim == _local_id() and my_zone != null:
+		my_zone.queue_free()
+		my_zone = null
+	_say("وصلت ضحية إلى الأمان!")
+	main.exit_button.visible = true
+
+
 # ---------- الخصم الآلي (عند المضيف) ----------
 
-# يمشي في منتصف الممر ثم يتجه للهدف
+# 0 الممر، -1 الغرفة اليسرى، 1 الغرفة اليمنى
+func _room_of(pos: Vector3) -> int:
+	if pos.x < -2.1:
+		return -1
+	if pos.x > 2.1:
+		return 1
+	return 0
+
+
+# يعبر من الأبواب، ويمشي في منتصف الممر
 func _steer(bot, goal: Vector3) -> void:
 	var target: Vector3 = goal
-	if absf(bot.position.z - goal.z) > 0.6:
+	var here: int = _room_of(bot.position)
+	var there: int = _room_of(goal)
+	if here != there and here != 0:
+		var z: float = 6.0 if here < 0 else -6.0
+		if absf(bot.position.z - z) > 0.3:
+			target = Vector3(here * 3.2, 0, z)
+		else:
+			target = Vector3(here * 1.0, 0, z)
+	elif here != there:
+		var z: float = 6.0 if there < 0 else -6.0
+		if absf(bot.position.z - z) <= 0.3:
+			target = Vector3(there * 3.2, 0, z)
+		elif absf(bot.position.x) > 0.3:
+			target = Vector3(0, 0, bot.position.z)
+		else:
+			target = Vector3(0, 0, z)
+	elif here == 0 and absf(bot.position.z - goal.z) > 0.6:
 		if absf(bot.position.x) > 0.3:
 			target = Vector3(0, 0, bot.position.z)
 		else:
@@ -325,7 +511,7 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 
 func _bot_update() -> void:
 	var bot = _player(bot_id)
-	if bot == null or caught.has(bot_id):
+	if bot == null or is_done(bot_id):
 		return
 	bot.bot_direction = Vector3.ZERO
 	if bot_id == hunter_id:
@@ -341,13 +527,13 @@ func _bot_hunt(bot) -> void:
 		_try_catch(bot_id)
 		return
 	for player in main.players.get_children():
-		if player != bot and player.hidden_in == null and bot.position.distance_to(player.position) < 10.0 and _can_see(bot.position, player.position):
+		if player != bot and player.hidden_in == null and not is_done(int(str(player.name))) and bot.position.distance_to(player.position) < 10.0 and _can_see(bot.position, player.position):
 			_steer(bot, player.position)
 			return
 	# لا يرى أحداً: يجول ويفحص المخابئ
 	if not bot_has_goal:
 		if bot_points.is_empty():
-			bot_points = [Vector3(0, 0, -9), Vector3(0, 0, 8)]
+			bot_points = [Vector3(0, 0, -9), Vector3(0, 0, 8), Vector3(-4, 0, 6), Vector3(4, 0, -6)]
 			for spot in main.spots:
 				bot_points.append(spot.entry_point)
 			bot_points.shuffle()
@@ -362,8 +548,23 @@ func _bot_hunt(bot) -> void:
 
 
 func _bot_hide(bot) -> void:
+	# بعد ظهور المفاتيح يغادر مخبأه بقليل
+	if keys_spawned and bot.hidden_in != null:
+		bot_leave_in -= get_process_delta_time()
+		if bot_leave_in <= 0.0:
+			main._set_occupant.rpc(main._spot_of(bot_id), 0)
+			bot_has_goal = false
+		return
 	if bot.hidden_in != null or bot.is_frozen():
 		return
+	if keys_spawned:
+		if key_holders.has(bot_id):
+			_steer(bot, zones[bot_id])
+			return
+		for key in keys:
+			if key != null:
+				_steer(bot, key.position)
+				return
 	var hunter = _player(hunter_id)
 	if escaped.has(bot_id):
 		# يهرب إلى الطرف البعيد عن الصياد
