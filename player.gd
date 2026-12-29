@@ -13,6 +13,9 @@ var model: Node3D
 var pivot: Node3D
 var target_position: Vector3
 var target_yaw: float = 0.0
+var hidden_in: Node3D = null
+var body_shape: CollisionShape3D
+var follow_camera: Camera3D
 
 
 func _ready() -> void:
@@ -32,6 +35,7 @@ func _build_body() -> void:
 	shape.shape = capsule
 	shape.position.y = 0.75
 	add_child(shape)
+	body_shape = shape
 
 	model = Node3D.new()
 	add_child(model)
@@ -79,9 +83,39 @@ func _build_camera() -> void:
 	camera.fov = 70.0
 	arm.add_child(camera)
 	camera.make_current()
+	follow_camera = camera
+
+
+func enter_spot(spot: Node3D) -> void:
+	hidden_in = spot
+	velocity = Vector3.ZERO
+	model.visible = false
+	body_shape.set_deferred("disabled", true)
+	position = spot.position
+	if is_multiplayer_authority():
+		spot.camera.rotation.y = spot.base_yaw
+		spot.camera.make_current()
+
+
+func leave_spot(spot: Node3D) -> void:
+	hidden_in = null
+	position = spot.entry_point
+	target_position = position
+	model.visible = true
+	body_shape.set_deferred("disabled", false)
+	if is_multiplayer_authority():
+		follow_camera.make_current()
 
 
 func _physics_process(delta: float) -> void:
+	if hidden_in != null:
+		if is_multiplayer_authority():
+			# داخل المخبأ: نظرة محدودة يميناً ويساراً فقط
+			var turn: float = touch.take_look().x * LOOK_SPEED
+			var base: float = hidden_in.base_yaw
+			hidden_in.camera.rotation.y = clampf(hidden_in.camera.rotation.y - turn, base - 0.6, base + 0.6)
+		return
+
 	if not is_multiplayer_authority():
 		# لاعب بعيد: تنعيم الحركة نحو آخر موقع وصل
 		var weight: float = minf(delta * 15.0, 1.0)

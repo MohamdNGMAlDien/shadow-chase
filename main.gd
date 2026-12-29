@@ -5,6 +5,12 @@ const PORT: int = 7777
 const MAX_CLIENTS: int = 5
 const PlayerScript = preload("res://player.gd")
 const TouchScript = preload("res://touch.gd")
+const SpotScript = preload("res://hiding_spot.gd")
+const PeekScript = preload("res://peek.gd")
+const REACH: float = 1.3
+
+var spots: Array = []
+var peek: Control
 
 var players: Node3D
 var touch: Control
@@ -17,11 +23,13 @@ var join_button: Button
 
 func _ready() -> void:
 	_build_world()
+	_add_spot("wardrobe", Vector3(1.6, 0, 3.0))
+	_add_spot("bed", Vector3(-1.4, 0, -2.5))
 	players = Node3D.new()
 	players.name = "Players"
 	add_child(players)
 	_build_ui()
-	multiplayer.peer_connected.connect(_spawn)
+	multiplayer.peer_connected.connect(_on_peer_joined)
 	multiplayer.peer_disconnected.connect(_despawn)
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(_on_failed)
@@ -83,14 +91,22 @@ func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
+	peek = PeekScript.new()
+	peek.set_anchors_preset(Control.PRESET_FULL_RECT)
+	peek.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(peek)
+
 	touch = TouchScript.new()
 	touch.set_anchors_preset(Control.PRESET_FULL_RECT)
 	touch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	touch.visible = false
 	layer.add_child(touch)
+	touch.action_pressed.connect(_on_action)
 
 	status = Label.new()
-	status.position = Vector2(30, 20)
+	status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	status.offset_top = 20
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.add_theme_font_size_override("font_size", 28)
 	layer.add_child(status)
 
@@ -187,8 +203,117 @@ func _spawn(id: int) -> void:
 	player.position = Vector3((id % 3 - 1) * 1.0, 0.1, 9.0)
 	player.set_multiplayer_authority(id)
 	players.add_child(player)
+	# إن كان اللاعب مختبئاً قبل ظهوره عندنا
+	for spot in spots:
+		if spot.occupant == id:
+			player.enter_spot(spot)
 
 
 func _despawn(id: int) -> void:
+	if multiplayer.is_server():
+		var index: int = _spot_of(id)
+		if index != -1:
+			_set_occupant.rpc(index, 0)
 	if players.has_node(str(id)):
 		players.get_node(str(id)).queue_free()
+
+
+# ---------- المخابئ: المضيف هو من يقرر ----------
+
+func _add_spot(kind: String, pos: Vector3) -> void:
+	var spot: Node3D = SpotScript.new()
+	spot.kind = kind
+	spot.position = pos
+	add_child(spot)
+	spots.append(spot)
+
+
+func _on_peer_joined(id: int) -> void:
+	_spawn(id)
+	if multiplayer.is_server():
+		for i in spots.size():
+			if spots[i].occupant != 0:
+				_set_occupant.rpc_id(id, i, spots[i].occupant)
+
+
+func _spot_of(id: int) -> int:
+	for i in spots.size():
+		if spots[i].occupant == id:
+			return i
+	return -1
+
+
+func _nearby_spot(pos: Vector3) -> int:
+	for i in spots.size():
+		if spots[i].occupant == 0 and pos.distance_to(spots[i].entry_point) <= REACH:
+			return i
+	return -1
+
+
+func _local_player() -> Node3D:
+	if not touch.visible:
+		return null
+	return players.get_node_or_null(str(multiplayer.get_unique_id()))
+
+
+func _process(_delta: float) -> void:
+	var player: Node3D = _local_player()
+	if player == null:
+		return
+	if _spot_of(multiplayer.get_unique_id()) != -1:
+		touch.set_action("اخرج")
+	elif _nearby_spot(player.position) != -1:
+		touch.set_action("اختبئ")
+	else:
+		touch.set_action("")
+
+
+func _on_action() -> void:
+	var player: Node3D = _local_player()
+	if player == null:
+		return
+	if _spot_of(multiplayer.get_unique_id()) != -1:
+		_request_leave.rpc_id(1)
+	else:
+		var index: int = _nearby_spot(player.position)
+		if index != -1:
+			_request_hide.rpc_id(1, index)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_hide(index: int) -> void:
+	if not multiplayer.is_server() or index < 0 or index >= spots.size():
+		return
+	var id: int = multiplayer.get_remote_sender_id()
+	var player: Node3D = players.get_node_or_null(str(id))
+	if player == null or spots[index].occupant != 0 or _spot_of(id) != -1:
+		return
+	# هامش إضافي لتأخر الشبكة
+	if player.position.distance_to(spots[index].entry_point) > REACH + 0.7:
+		return
+	_set_occupant.rpc(index, id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_leave() -> void:
+	if not multiplayer.is_server():
+		return
+	var index: int = _spot_of(multiplayer.get_remote_sender_id())
+	if index != -1:
+		_set_occupant.rpc(index, 0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _set_occupant(index: int, id: int) -> void:
+	var spot: Node3D = spots[index]
+	var previous: int = spot.occupant
+	spot.occupant = id
+	var player: Node3D = players.get_node_or_null(str(id if id != 0 else previous))
+	if player == null:
+		return
+	if id != 0:
+		player.enter_spot(spot)
+	else:
+		player.leave_spot(spot)
+	if player.is_multiplayer_authority():
+		peek.show_kind(spot.kind if id != 0 else "")
