@@ -1,16 +1,12 @@
 extends Node
 # منطق الجولة: المضيف هو الحكم. ويشمل الخصم الآلي للتجربة الفردية
 
-const ROUND_SECONDS: float = 120.0
+const ROUND_SECONDS: float = 180.0
 const KEY_DELAY: float = 15.0       # بعد انطلاق الصياد
 const PICK_DISTANCE: float = 0.9
-const KEY_POINTS: Array = [Vector3(-4, 0, 4), Vector3(-6.5, 0, 8), Vector3(4, 0, -4), Vector3(6.5, 0, -8), Vector3(0, 0, -9), Vector3(0, 0, 0)]
-const ZONE_POINTS: Array = [Vector3(-7, 0, 4), Vector3(-4, 0, 8.2), Vector3(7, 0, -4), Vector3(4, 0, -8.2), Vector3(0, 0, -10), Vector3(1.3, 0, -9.5)]
-const WINDOW: float = 1.2           # مهلة زر «تم كشفك!»
-const TOLERANCE: float = 0.15       # سماحية تأخر الشبكة
-const CATCH_DISTANCE: float = 1.5
-const STUN: float = 1.5
-const BOOST: float = 2.0
+const KEY_POINTS: Array = [Vector3(5.5, 0, 18), Vector3(10.5, 0, 22.5), Vector3(23, 0, 22), Vector3(18.5, 0, 18.5), Vector3(10.5, 0, 13.5), Vector3(5.5, 0, 9.5), Vector3(19.5, 0, 12.5), Vector3(23, 0, 11), Vector3(25.5, 0, 4.5), Vector3(14.5, 0, 8)]
+const ZONE_POINTS: Array = [Vector3(10.5, 0, 18), Vector3(6.5, 0, 23), Vector3(24.5, 0, 23), Vector3(19.5, 0, 23.5), Vector3(10.5, 0, 14), Vector3(10.5, 0, 8.5), Vector3(20.5, 0, 9), Vector3(23.5, 0, 14.5), Vector3(22.5, 0, 6)]
+const SEARCH_POINTS: Array = [Vector3(8, 0, 20), Vector3(21, 0, 21.5), Vector3(7, 0, 13), Vector3(20, 0, 13), Vector3(14.5, 0, 5.5), Vector3(24, 0, 5.5), Vector3(14.5, 0, 22)]
 
 var main
 var active: bool = false
@@ -71,7 +67,7 @@ func start_round(hunter: int, delay: float) -> void:
 	time_left = ROUND_SECONDS
 	for player in main.players.get_children():
 		var id: int = int(str(player.name))
-		player.reset_to(Vector3((id % 3 - 1) * 1.0, 0.1, 9.0))
+		player.reset_to(Vector3(14.5 + (id % 3 - 1) * 0.9, 0.1, 23.0))
 		if id == hunter:
 			player.make_hunter()
 			player.freeze(delay)
@@ -471,39 +467,9 @@ func _reached_safety(victim: int) -> void:
 
 # ---------- الخصم الآلي (عند المضيف) ----------
 
-# 0 الممر، -1 الغرفة اليسرى، 1 الغرفة اليمنى
-func _room_of(pos: Vector3) -> int:
-	if pos.x < -2.1:
-		return -1
-	if pos.x > 2.1:
-		return 1
-	return 0
-
-
-# يعبر من الأبواب، ويمشي في منتصف الممر
+# الخصم الآلي يتبع أقصر طريق على الخريطة
 func _steer(bot, goal: Vector3) -> void:
-	var target: Vector3 = goal
-	var here: int = _room_of(bot.position)
-	var there: int = _room_of(goal)
-	if here != there and here != 0:
-		var z: float = 6.0 if here < 0 else -6.0
-		if absf(bot.position.z - z) > 0.3:
-			target = Vector3(here * 3.2, 0, z)
-		else:
-			target = Vector3(here * 1.0, 0, z)
-	elif here != there:
-		var z: float = 6.0 if there < 0 else -6.0
-		if absf(bot.position.z - z) <= 0.3:
-			target = Vector3(there * 3.2, 0, z)
-		elif absf(bot.position.x) > 0.3:
-			target = Vector3(0, 0, bot.position.z)
-		else:
-			target = Vector3(0, 0, z)
-	elif here == 0 and absf(bot.position.z - goal.z) > 0.6:
-		if absf(bot.position.x) > 0.3:
-			target = Vector3(0, 0, bot.position.z)
-		else:
-			target = Vector3(0, 0, goal.z)
+	var target: Vector3 = main.world.next_step(bot.position, goal)
 	var offset: Vector3 = target - bot.position
 	offset.y = 0.0
 	bot.bot_direction = offset.normalized() if offset.length() > 0.15 else Vector3.ZERO
@@ -537,7 +503,7 @@ func _bot_hunt(bot) -> void:
 	# لا يرى أحداً: يجول ويفحص المخابئ
 	if not bot_has_goal:
 		if bot_points.is_empty():
-			bot_points = [Vector3(0, 0, -9), Vector3(0, 0, 8), Vector3(-4, 0, 6), Vector3(4, 0, -6)]
+			bot_points = SEARCH_POINTS.duplicate()
 			for spot in main.spots:
 				bot_points.append(spot.entry_point)
 			bot_points.shuffle()
@@ -572,8 +538,11 @@ func _bot_hide(bot) -> void:
 	var hunter = _player(hunter_id)
 	if escaped.has(bot_id):
 		# يهرب إلى الطرف البعيد عن الصياد
-		var far_z: float = -9.5 if hunter.position.z > bot.position.z else 9.5
-		_steer(bot, Vector3(0, 0, far_z))
+		var far: Vector3 = SEARCH_POINTS[0]
+		for point in SEARCH_POINTS:
+			if hunter.position.distance_to(point) > hunter.position.distance_to(far):
+				far = point
+		_steer(bot, far)
 		return
 	if not bot_has_goal:
 		bot_goal = main.spots[randi() % main.spots.size()].entry_point

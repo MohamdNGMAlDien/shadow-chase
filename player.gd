@@ -195,7 +195,7 @@ func enter_spot(spot: Node3D) -> void:
 	body_shape.set_deferred("disabled", true)
 	position = spot.position
 	if is_local():
-		spot.camera.rotation.y = spot.base_yaw
+		spot.camera.rotation.y = spot.base_yaw - spot.turn
 		spot.camera.make_current()
 
 
@@ -218,9 +218,9 @@ func _move(delta: float) -> void:
 	if hidden_in != null:
 		if is_local():
 			# داخل المخبأ: نظرة محدودة يميناً ويساراً فقط
-			var turn: float = touch.take_look().x * LOOK_SPEED
-			var base: float = hidden_in.base_yaw
-			hidden_in.camera.rotation.y = clampf(hidden_in.camera.rotation.y - turn, base - 0.6, base + 0.6)
+			var drag: float = touch.take_look().x * LOOK_SPEED
+			var base: float = hidden_in.base_yaw - hidden_in.turn
+			hidden_in.camera.rotation.y = clampf(hidden_in.camera.rotation.y - drag, base - 0.6, base + 0.6)
 		return
 
 	if not is_multiplayer_authority():

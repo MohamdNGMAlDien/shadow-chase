@@ -6,6 +6,7 @@ var occupant: int = 0          # رقم اللاعب المختبئ، و0 يعن
 var entry_point: Vector3        # المكان الذي يظهر عنده زر الاختباء ويخرج إليه اللاعب
 var camera: Camera3D
 var base_yaw: float = 0.0
+var turn: float = 0.0          # تدوير المخبأ: 0 أو PI
 
 
 func _ready() -> void:
@@ -15,7 +16,10 @@ func _ready() -> void:
 		_build_wardrobe()
 	else:
 		_build_bed()
-	camera.rotation.y = base_yaw
+	rotation.y = turn
+	entry_point = position + Basis(Vector3.UP, turn) * entry_point
+	base_yaw += turn
+	camera.rotation.y = base_yaw - turn   # بالنسبة للمخبأ نفسه
 	add_child(camera)
 
 
@@ -27,7 +31,7 @@ func _build_wardrobe() -> void:
 	_box(Vector3(0.04, 2.0, 0.66), Vector3(-0.42, 1.1, 0.34), wood.lightened(0.15), false)
 	_box(Vector3(0.05, 0.18, 0.05), Vector3(-0.46, 1.1, -0.08), Color(0.9, 0.75, 0.3), false)
 	_box(Vector3(0.05, 0.18, 0.05), Vector3(-0.46, 1.1, 0.08), Color(0.9, 0.75, 0.3), false)
-	entry_point = position + Vector3(-1.0, 0.1, 0)
+	entry_point = Vector3(-1.0, 0.1, 0)
 	base_yaw = PI / 2.0
 	camera.position = Vector3(-0.5, 1.4, 0)
 
@@ -40,7 +44,7 @@ func _build_bed() -> void:
 	for x in [-0.52, 0.52]:
 		for z in [-1.0, 1.0]:
 			_box(Vector3(0.12, 0.45, 0.12), Vector3(x, 0.22, z), wood, true)
-	entry_point = position + Vector3(1.1, 0.1, 0)
+	entry_point = Vector3(1.1, 0.1, 0)
 	base_yaw = -PI / 2.0
 	camera.position = Vector3(0.65, 0.25, 0)
 

@@ -5,6 +5,7 @@ const PORT: int = 7777
 const MAX_CLIENTS: int = 5
 const PlayerScript = preload("res://player.gd")
 const TouchScript = preload("res://touch.gd")
+const WorldScript = preload("res://world.gd")
 const SpotScript = preload("res://hiding_spot.gd")
 const PeekScript = preload("res://peek.gd")
 const RoundScript = preload("res://round.gd")
@@ -13,6 +14,7 @@ const REACH: float = 1.3
 
 var spots: Array = []
 var peek: Control
+var world: Node3D
 var game: Node
 var blindfold: ColorRect
 var exit_button: Button
@@ -29,10 +31,14 @@ var join_button: Button
 
 func _ready() -> void:
 	_build_world()
-	_add_spot("wardrobe", Vector3(1.6, 0, 3.0))
-	_add_spot("bed", Vector3(-1.4, 0, -2.5))
-	_add_spot("wardrobe", Vector3(7.55, 0, -6.0))
-	_add_spot("bed", Vector3(-7.4, 0, 6.0))
+	# المخابئ: النوع، المكان، الاتجاه
+	_add_spot("bed", Vector3(4.6, 0, 20), 0.0)
+	_add_spot("wardrobe", Vector3(4.4, 0, 22.8), PI)
+	_add_spot("wardrobe", Vector3(25.6, 0, 19), 0.0)
+	_add_spot("wardrobe", Vector3(4.4, 0, 13.5), PI)
+	_add_spot("wardrobe", Vector3(24.6, 0, 9), 0.0)
+	_add_spot("bed", Vector3(24.4, 0, 13), PI)
+	_add_spot("wardrobe", Vector3(26.6, 0, 5.5), 0.0)
 	players = Node3D.new()
 	players.name = "Players"
 	add_child(players)
@@ -53,78 +59,15 @@ func _build_world() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.02, 0.02, 0.04)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.45, 0.45, 0.65)
-	env.ambient_light_energy = 0.6
+	env.ambient_light_color = Color(0.45, 0.45, 0.7)
+	env.ambient_light_energy = 0.45
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 
-	var floor_color := Color(0.35, 0.22, 0.14)
-	var ceiling_color := Color(0.2, 0.2, 0.26)
-	var wall_color := Color(0.3, 0.35, 0.5)
-
-	# الممر
-	_box(Vector3(4.4, 0.2, 22), Vector3(0, -0.1, 0), floor_color)
-	_box(Vector3(4.4, 0.2, 22), Vector3(0, 3.1, 0), ceiling_color)
-	_box(Vector3(4.4, 3, 0.2), Vector3(0, 1.5, -11), Color(0.45, 0.25, 0.3))
-	_box(Vector3(4.4, 3, 0.2), Vector3(0, 1.5, 11), Color(0.25, 0.4, 0.3))
-	# جدارا الممر مع فتحة باب في كل منهما
-	_box(Vector3(0.2, 3, 16.2), Vector3(-2.1, 1.5, -2.9), wall_color)
-	_box(Vector3(0.2, 3, 4.2), Vector3(-2.1, 1.5, 8.9), wall_color)
-	_box(Vector3(0.2, 3, 4.2), Vector3(2.1, 1.5, -8.9), wall_color)
-	_box(Vector3(0.2, 3, 16.2), Vector3(2.1, 1.5, 2.9), wall_color)
-	_box(Vector3(0.2, 0.8, 1.6), Vector3(-2.1, 2.6, 6), wall_color)
-	_box(Vector3(0.2, 0.8, 1.6), Vector3(2.1, 2.6, -6), wall_color)
-
-	# الغرفتان: اليسرى قرب البداية، واليمنى في العمق
-	for room in [Vector2(-1, 6), Vector2(1, -6)]:
-		var side: float = room.x
-		var z: float = room.y
-		var color := Color(0.42, 0.32, 0.45) if side < 0 else Color(0.28, 0.42, 0.4)
-		_box(Vector3(6, 0.2, 6), Vector3(side * 5.2, -0.1, z), floor_color.darkened(0.15))
-		_box(Vector3(6, 0.2, 6), Vector3(side * 5.2, 3.1, z), ceiling_color)
-		_box(Vector3(0.2, 3, 6), Vector3(side * 8.1, 1.5, z), color)
-		_box(Vector3(6, 3, 0.2), Vector3(side * 5.2, 1.5, z - 3.0), color)
-		_box(Vector3(6, 3, 0.2), Vector3(side * 5.2, 1.5, z + 3.0), color)
-		_lamp(Vector3(side * 5.2, 2.7, z))
-
-	# صناديق
-	var crate := Color(0.65, 0.45, 0.2)
-	_box(Vector3(1, 1, 1), Vector3(-1.4, 0.5, 2), crate)
-	_box(Vector3(1, 1, 1), Vector3(1.4, 0.5, -3), crate)
-	_box(Vector3(1, 1.4, 1), Vector3(-1.4, 0.7, -7), crate.darkened(0.15))
-	_box(Vector3(1, 1.2, 1), Vector3(-5.0, 0.6, 3.6), crate)
-	_box(Vector3(1, 1.2, 1), Vector3(5.0, 0.6, -8.4), crate)
-
-	for z in [7.0, 0.0, -7.0]:
-		_lamp(Vector3(0, 2.7, z))
-
-
-func _lamp(pos: Vector3) -> void:
-	var lamp := OmniLight3D.new()
-	lamp.position = pos
-	lamp.omni_range = 6.0
-	lamp.light_color = Color(1.0, 0.85, 0.6)
-	add_child(lamp)
-
-
-func _box(size: Vector3, pos: Vector3, color: Color) -> void:
-	var body := StaticBody3D.new()
-	body.position = pos
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	body.add_child(shape)
-	var mesh := MeshInstance3D.new()
-	var box_mesh := BoxMesh.new()
-	box_mesh.size = size
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	box_mesh.material = material
-	mesh.mesh = box_mesh
-	body.add_child(mesh)
-	add_child(body)
+	world = WorldScript.new()
+	add_child(world)
+	world.build()
 
 
 func _build_ui() -> void:
@@ -294,7 +237,7 @@ func _spawn(id: int, is_bot: bool = false) -> void:
 	var player: CharacterBody3D = PlayerScript.new()
 	player.name = str(id)
 	player.touch = touch
-	player.position = Vector3((id % 3 - 1) * 1.0, 0.1, 9.0)
+	player.position = Vector3(14.5 + (id % 3 - 1) * 0.9, 0.1, 23.0)
 	player.is_bot = is_bot
 	player.set_multiplayer_authority(1 if is_bot else id)
 	players.add_child(player)
@@ -315,11 +258,13 @@ func _despawn(id: int) -> void:
 
 # ---------- المخابئ: المضيف هو من يقرر ----------
 
-func _add_spot(kind: String, pos: Vector3) -> void:
+func _add_spot(kind: String, pos: Vector3, turn: float) -> void:
 	var spot: Node3D = SpotScript.new()
 	spot.kind = kind
 	spot.position = pos
+	spot.turn = turn
 	add_child(spot)
+	world.block(pos, Vector3(1.2, 1, 2.2) if kind == "bed" else Vector3(0.8, 1, 1.4))
 	spots.append(spot)
 
 
