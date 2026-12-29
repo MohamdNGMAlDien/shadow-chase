@@ -185,6 +185,9 @@ func _start_chase() -> void:
 		return
 	start_button.visible = false
 	multiplayer.multiplayer_peer.refuse_new_connections = true
+	for i in spots.size():
+		if spots[i].occupant != 0:
+			_set_occupant.rpc(i, 0)
 	game.start_round.rpc(1, 20.0)
 
 
