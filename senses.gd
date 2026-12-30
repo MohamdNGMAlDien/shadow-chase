@@ -32,8 +32,9 @@ func _ready() -> void:
 	edges.draw.connect(_draw_edges)
 	add_child(edges)
 	# دقة القلب: ضربتان مكتومتان من تسجيل حقيقي
-	heart = _sound("thud", 0.55, 6.0)
-	beat = _sound("thud", 0.48, 2.0)
+	heart = _sound("thud", 0.42, -7.0)
+	beat = _sound("thud", 0.38, -11.0)
+	_muffle([heart, beat])
 	sting = _sound("bell", 0.6, 0.0)
 	breath = _sound("breath", 1.0, 4.0)
 	slap = _sound("slap", 1.0, 4.0)
@@ -105,7 +106,7 @@ func _warn(delta: float, hunter, me) -> float:
 	var close: bool = distance <= CLOSE or lit
 	_beat_in -= delta
 	if _beat_in <= 0.0:
-		_beat_in = 0.5 if close else 1.0
+		_beat_in = 0.75 if close else 1.3
 		heart.play()
 		_second_beat_in = 0.18
 		Input.vibrate_handheld(70 if close else 35)
@@ -156,6 +157,19 @@ func _sound(file: String, pitch: float = 1.0, volume: float = 0.0) -> AudioStrea
 	player.volume_db = volume
 	add_child(player)
 	return player
+
+
+# قناة صوت خاصة تقطع الترددات العالية
+func _muffle(players: Array) -> void:
+	if AudioServer.get_bus_index("Heart") == -1:
+		AudioServer.add_bus()
+		var index: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, "Heart")
+		var filter := AudioEffectLowPassFilter.new()
+		filter.cutoff_hz = 220.0
+		AudioServer.add_bus_effect(index, filter)
+	for player in players:
+		player.bus = "Heart"
 
 
 # في الظلام لا يبقى للصياد إلا مصباحه
