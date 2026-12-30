@@ -611,7 +611,9 @@ func _spawn_keys(points: Array) -> void:
 		key.visible = _local_id() != hunter_id
 		main.add_child(key)
 		keys.append(key)
-	if _local_id() != hunter_id:
+	if _local_id() == hunter_id:
+		_say("ظهرت المفاتيح! سيخرجون للبحث عنها", 3.0)
+	else:
 		_say("ظهرت المفاتيح!")
 
 
