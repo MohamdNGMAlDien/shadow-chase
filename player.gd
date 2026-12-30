@@ -91,7 +91,7 @@ func _set_character(file: String) -> void:
 	var scene: PackedScene = load("res://characters/" + file + ".glb")
 	character = scene.instantiate()
 	character.rotation.y = PI          # النموذج يواجه الجهة المعاكسة
-	character.scale = Vector3.ONE * 0.72
+	character.scale = Vector3(0.6, 0.72, 0.62)   # أنحف قليلاً مع الطول نفسه
 	model.add_child(character)
 
 	# إخفاء الأسلحة والأدوات المرفقة بالنموذج
