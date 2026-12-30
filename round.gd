@@ -8,6 +8,9 @@ const TOLERANCE: float = 0.15       # سماحية تأخر الشبكة
 const CATCH_DISTANCE: float = 1.5
 const STUN: float = 1.5
 const BOOST: float = 2.0
+const VIEW_RANGE: float = 7.0       # مدى المصباح
+const VIEW_ANGLE: float = 32.0      # نصف زاوية المصباح بالدرجات
+const CLOSE_SIGHT: float = 1.5      # ما يراه حوله خارج الضوء
 const PICK_DISTANCE: float = 0.9
 const KEY_POINTS: Array = [Vector3(5.5, 0, 18), Vector3(10.5, 0, 22.5), Vector3(23, 0, 22), Vector3(18.5, 0, 18.5), Vector3(10.5, 0, 13.5), Vector3(5.5, 0, 9.5), Vector3(19.5, 0, 12.5), Vector3(23, 0, 11), Vector3(25.5, 0, 4.5), Vector3(14.5, 0, 8)]
 const ZONE_POINTS: Array = [Vector3(10.5, 0, 18), Vector3(6.5, 0, 23), Vector3(24.5, 0, 23), Vector3(19.5, 0, 23.5), Vector3(10.5, 0, 14), Vector3(10.5, 0, 8.5), Vector3(20.5, 0, 9), Vector3(23.5, 0, 14.5), Vector3(22.5, 0, 6)]
@@ -44,6 +47,8 @@ var bot_dodge_in: float = -1.0
 var bot_points: Array = []
 var bot_goal: Vector3 = Vector3.ZERO
 var bot_has_goal: bool = false
+var bot_last_seen: Vector3 = Vector3.ZERO
+var bot_chasing: bool = false
 
 
 func _player(id: int):
@@ -192,6 +197,20 @@ func _can_see(from: Vector3, to: Vector3) -> bool:
 	return main.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
+# هل يرى الصياد هذا اللاعب؟ الجدران تحجب دائماً
+func sees(hunter, player) -> bool:
+	var offset: Vector3 = player.position - hunter.position
+	offset.y = 0.0
+	var distance: float = offset.length()
+	if distance > VIEW_RANGE:
+		return false
+	if distance > CLOSE_SIGHT:
+		var forward: Vector3 = Vector3(0, 0, -1).rotated(Vector3.UP, hunter.model.rotation.y)
+		if forward.angle_to(offset) > deg_to_rad(VIEW_ANGLE):
+			return false
+	return _can_see(hunter.position, player.position)
+
+
 func _catch_target(distance: float) -> int:
 	var hunter = _player(hunter_id)
 	if hunter == null:
@@ -200,7 +219,7 @@ func _catch_target(distance: float) -> int:
 		var id: int = int(str(player.name))
 		if id == hunter_id or is_done(id) or player.hidden_in != null:
 			continue
-		if hunter.position.distance_to(player.position) <= distance and _can_see(hunter.position, player.position):
+		if hunter.position.distance_to(player.position) <= distance and sees(hunter, player):
 			return id
 	return 0
 
@@ -309,6 +328,7 @@ func _dodged(victim: int) -> void:
 		hunter.freeze(STUN)
 		hunter.act("Hit_A", STUN)
 	_say("صفعة! آآآه! 👋", 1.8)
+	main.senses.play_slap()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -502,8 +522,17 @@ func _bot_hunt(bot) -> void:
 		_try_catch(bot_id)
 		return
 	for player in main.players.get_children():
-		if player != bot and player.hidden_in == null and not is_done(int(str(player.name))) and bot.position.distance_to(player.position) < 10.0 and _can_see(bot.position, player.position):
+		if player != bot and player.hidden_in == null and not is_done(int(str(player.name))) and sees(bot, player):
+			bot_last_seen = player.position
+			bot_chasing = true
 			_steer(bot, player.position)
+			return
+	# فقد أثره: يذهب إلى آخر مكان رآه فيه
+	if bot_chasing:
+		if _flat_distance(bot.position, bot_last_seen) < 0.8:
+			bot_chasing = false
+		else:
+			_steer(bot, bot_last_seen)
 			return
 	# لا يرى أحداً: يجول ويفحص المخابئ
 	if not bot_has_goal:

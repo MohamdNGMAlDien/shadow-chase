@@ -168,7 +168,7 @@ func make_hunter() -> void:
 	_set_character("Barbarian")
 	var light := SpotLight3D.new()
 	light.position = Vector3(0, 1.2, -0.45)
-	light.spot_range = 9.0
+	light.spot_range = 7.5
 	light.spot_angle = 30.0
 	light.light_energy = 4.0
 	light.light_color = Color(1.0, 0.95, 0.75)

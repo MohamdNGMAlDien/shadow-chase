@@ -8,6 +8,7 @@ const TouchScript = preload("res://touch.gd")
 const WorldScript = preload("res://world.gd")
 const SpotScript = preload("res://hiding_spot.gd")
 const PeekScript = preload("res://peek.gd")
+const SensesScript = preload("res://senses.gd")
 const RoundScript = preload("res://round.gd")
 const BOT_ID: int = 2
 const REACH: float = 1.3
@@ -16,6 +17,7 @@ var spots: Array = []
 var peek: Control
 var world: Node3D
 var game: Node
+var senses: CanvasLayer
 var blindfold: ColorRect
 var exit_button: Button
 var start_button: Button
@@ -47,6 +49,9 @@ func _ready() -> void:
 	game.name = "Round"
 	game.main = self
 	add_child(game)
+	senses = SensesScript.new()
+	senses.main = self
+	add_child(senses)
 	multiplayer.peer_connected.connect(_on_peer_joined)
 	multiplayer.peer_disconnected.connect(_despawn)
 	multiplayer.connected_to_server.connect(_on_connected)
