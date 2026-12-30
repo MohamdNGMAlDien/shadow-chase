@@ -193,6 +193,33 @@ func reset_to(pos: Vector3) -> void:
 	velocity = Vector3.ZERO
 
 
+# إعادة اللاعب إلى حالة الضحية قبل جولة جديدة
+func reset_role() -> void:
+	is_hunter = false
+	is_caught = false
+	is_safe = false
+	is_crouching = false
+	hidden_in = null
+	_frozen_until = 0
+	_boost_until = 0
+	_action_until = 0
+	_knock_until = 0
+	target_pitch = 0.0
+	target_yaw = 0.0
+	if flashlight != null:
+		flashlight.queue_free()
+		flashlight = null
+	model.visible = true
+	model.scale = Vector3.ONE
+	model.rotation = Vector3.ZERO
+	body_shape.set_deferred("disabled", false)
+	var id: int = int(str(name))
+	_set_character("Rogue_Hooded" if id % 2 == 1 else "Mage")
+	if is_local():
+		pivot.rotation = Vector3(-0.25, 0, 0)
+		follow_camera.make_current()
+
+
 func make_hunter() -> void:
 	is_hunter = true
 	is_crouching = false

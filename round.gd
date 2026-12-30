@@ -93,8 +93,54 @@ func _say(text: String, seconds: float = 2.0) -> void:
 	message_left = seconds
 
 
+# تنظيف كل ما خلّفته الجولة السابقة، عند جميع الأجهزة
+func _reset() -> void:
+	for node in keys + items + [my_zone]:
+		if node != null:
+			node.queue_free()
+	keys.clear()
+	items.clear()
+	my_zone = null
+	caught.clear()
+	safe.clear()
+	key_holders.clear()
+	zones.clear()
+	escaped.clear()
+	bot_points.clear()
+	keys_spawned = false
+	items_spawned = false
+	final_phase = false
+	awarded = false
+	bot_has_goal = false
+	bot_chasing = false
+	golden_index = -1
+	pending_victim = 0
+	bot_dodge_in = -1.0
+	bot_leave_in = 2.0
+	dodge_left = 0.0
+	listen_in = -1.0
+	reveal_left = 0.0
+	message = ""
+	message_left = 0.0
+	my_items = 0
+	my_golden = 0
+	my_dodges = 0
+	catches = 0
+	for spot in main.spots:
+		spot.occupant = 0
+	for player in main.players.get_children():
+		player.reset_role()
+	for lamp in main.world.lamps:
+		lamp.light_color = Color(1.0, 0.82, 0.55)
+	main.peek.show_kind("")
+	main.results.visible = false
+	main.rematch_button.visible = false
+	main.exit_button.visible = bot_id != 0
+
+
 @rpc("authority", "call_local", "reliable")
 func start_round(hunter: int, delay: float) -> void:
+	_reset()
 	active = true
 	over = false
 	hunter_id = hunter
@@ -155,6 +201,9 @@ func _update_status() -> void:
 
 
 func _host_update(delta: float) -> void:
+	if _player(hunter_id) == null:
+		_finish.rpc("انسحب الصياد!")
+		return
 	if pending_victim != 0:
 		pending_left -= delta
 		if bot_dodge_in >= 0.0:
@@ -475,6 +524,9 @@ func _finish(text: String) -> void:
 	dodge_left = 0.0
 	main.blindfold.visible = false
 	main.exit_button.visible = true
+	if multiplayer.is_server():
+		main.rematch_button.visible = true
+		multiplayer.multiplayer_peer.refuse_new_connections = false
 	award()
 
 

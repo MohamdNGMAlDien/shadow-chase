@@ -27,6 +27,7 @@ var results: Label
 var blindfold: ColorRect
 var exit_button: Button
 var start_button: Button
+var rematch_button: Button
 
 var players: Node3D
 var touch: Control
@@ -160,6 +161,18 @@ func _build_ui() -> void:
 
 	exit_button = _corner_button(layer, "خروج")
 	exit_button.pressed.connect(_leave_game)
+	rematch_button = Button.new()
+	rematch_button.text = "جولة جديدة مع تبديل الأدوار"
+	rematch_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	rematch_button.offset_left = -280
+	rematch_button.offset_right = 280
+	rematch_button.offset_top = -130
+	rematch_button.offset_bottom = -40
+	rematch_button.add_theme_font_size_override("font_size", 34)
+	rematch_button.visible = false
+	rematch_button.pressed.connect(_rematch)
+	layer.add_child(rematch_button)
+
 	start_button = _corner_button(layer, "ابدأ المطاردة")
 	start_button.pressed.connect(_start_chase)
 
@@ -228,6 +241,24 @@ func _start_chase() -> void:
 		if spots[i].occupant != 0:
 			_set_occupant.rpc(i, 0)
 	game.start_round.rpc(1, 20.0)
+
+
+# المضيف يبدأ جولة جديدة، وينتقل دور الصياد للاعب التالي
+func _rematch() -> void:
+	if not multiplayer.is_server() or not game.over:
+		return
+	var ids: Array = []
+	for player in players.get_children():
+		ids.append(int(str(player.name)))
+	if ids.size() < 2:
+		status.text = "انتظر لاعباً آخر"
+		return
+	ids.sort()
+	var next_hunter: int = ids[(ids.find(game.hunter_id) + 1) % ids.size()]
+	var solo: bool = game.bot_id != 0
+	if not solo:
+		multiplayer.multiplayer_peer.refuse_new_connections = true
+	game.start_round.rpc(next_hunter, 10.0 if solo else 20.0)
 
 
 func _leave_game() -> void:
