@@ -1,0 +1,60 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.8-stable
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot and export templates
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT_VERSION
+          curl -fsSL -o /tmp/godot.zip $base/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          curl -fsSL -o /tmp/templates.tpz $base/Godot_v${GODOT_VERSION}_export_templates.tpz
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          templates=$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p $templates
+          unzip -q /tmp/templates.tpz -d /tmp/tpz
+          mv /tmp/tpz/templates/* $templates/
+
+      - name: Configure Android SDK
+        run: |
+          mkdir -p $HOME/.config/godot
+          cat > $HOME/.config/godot/editor_settings-4.8.tres <<SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME_17_X64"
+          SETTINGS
+
+      - name: Build
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/ci/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          godot=/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64
+          mkdir -p build
+          $godot --headless --path . --import 2>&1 | tee import.log
+          $godot --headless --path . --export-debug Android build/shadow-chase.apk 2>&1 | tee export.log
+          test -s build/shadow-chase.apk
+          if grep -E "SCRIPT ERROR|Parse Error" import.log export.log; then exit 1; fi
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest build/shadow-chase.apk --target $GITHUB_SHA --title "Shadow Chase" --notes "آخر نسخة للتثبيت على أندرويد"
