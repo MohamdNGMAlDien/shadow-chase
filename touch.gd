@@ -5,6 +5,11 @@ const RADIUS: float = 110.0
 const ACTION_RADIUS: float = 95.0
 
 signal action_pressed
+signal crouch_pressed
+
+const CROUCH_RADIUS: float = 75.0
+
+var _crouch: String = ""
 
 var _action: String = ""
 
@@ -20,6 +25,16 @@ func set_action(text: String) -> void:
 	if text != _action:
 		_action = text
 		queue_redraw()
+
+
+func set_crouch(text: String) -> void:
+	if text != _crouch:
+		_crouch = text
+		queue_redraw()
+
+
+func _crouch_center() -> Vector2:
+	return size - Vector2(410, 120)
 
 
 func _action_center() -> Vector2:
@@ -47,6 +62,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed and _action != "" and event.position.distance_to(_action_center()) <= _action_radius():
 			action_pressed.emit()
 			return
+		if event.pressed and _crouch != "" and event.position.distance_to(_crouch_center()) <= CROUCH_RADIUS:
+			crouch_pressed.emit()
+			return
 		if event.pressed:
 			if event.position.x < size.x * 0.5 and _move_finger == -1:
 				_move_finger = event.index
@@ -71,6 +89,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
+	if _crouch != "":
+		var spot: Vector2 = _crouch_center()
+		draw_circle(spot, CROUCH_RADIUS, Color(0.2, 0.45, 0.85, 0.8))
+		draw_string(get_theme_default_font(), spot + Vector2(-CROUCH_RADIUS, 12), _crouch, HORIZONTAL_ALIGNMENT_CENTER, CROUCH_RADIUS * 2.0, 34)
 	if _action != "":
 		var center: Vector2 = _action_center()
 		var radius: float = _action_radius()

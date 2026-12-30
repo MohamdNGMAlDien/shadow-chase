@@ -128,8 +128,8 @@ func _sense_targets(delta: float, hunter) -> void:
 			continue
 		if hunter.position.distance_to(player.position) > SENSE_DISTANCE:
 			continue
-		if player.hidden_in == null and main.game.sees(hunter, player):
-			continue
+		if player.hidden_in == null and (player.is_crouching or main.game.sees(hunter, player)):
+			continue   # المنحني صامت فلا تنبيه
 		_breath_in = 3.5
 		_hint_left = 1.8
 		if player.hidden_in != null:

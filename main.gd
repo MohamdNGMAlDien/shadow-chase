@@ -103,6 +103,7 @@ func _build_ui() -> void:
 	touch.visible = false
 	layer.add_child(touch)
 	touch.action_pressed.connect(_on_action)
+	touch.crouch_pressed.connect(_on_crouch)
 
 	status = Label.new()
 	status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -361,6 +362,11 @@ func _process(_delta: float) -> void:
 	var player: Node3D = _local_player()
 	if player == null:
 		return
+	var id: int = multiplayer.get_unique_id()
+	if player.is_hunter or player.hidden_in != null or game.over or game.is_done(id):
+		touch.set_crouch("")
+	else:
+		touch.set_crouch("قف" if player.is_crouching else "انحنِ")
 	if game.active:
 		touch.set_action(game.action_text(player))
 	elif _spot_of(multiplayer.get_unique_id()) != -1:
@@ -369,6 +375,12 @@ func _process(_delta: float) -> void:
 		touch.set_action("اختبئ")
 	else:
 		touch.set_action("")
+
+
+func _on_crouch() -> void:
+	var player: Node3D = _local_player()
+	if player != null:
+		player.is_crouching = not player.is_crouching
 
 
 func _on_action() -> void:

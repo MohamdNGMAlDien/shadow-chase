@@ -4,6 +4,7 @@ extends CharacterBody3D
 const SPEED: float = 3.6
 const HUNTER_SPEED: float = 4.0
 const BOT_SPEED: float = 3.3
+const CROUCH_SPEED: float = 1.8
 const ACCELERATION: float = 7.0   # قلّلها لحركة أثقل
 const BRAKING: float = 10.0
 const TURN_RATE: float = 6.0      # سرعة الالتفاف
@@ -25,6 +26,9 @@ var _anim_speed: float = 0.0
 var _action_until: int = 0
 var step_sound: AudioStreamPlayer3D
 var _step_in: float = 0.0
+var is_crouching: bool = false
+var _knock: Vector3 = Vector3.ZERO
+var _knock_until: int = 0
 var is_bot: bool = false
 var bot_direction: Vector3 = Vector3.ZERO
 var is_hunter: bool = false
@@ -70,7 +74,7 @@ func _build_body() -> void:
 # صوت المشي والجري
 func _footsteps(delta: float) -> void:
 	_step_in -= delta
-	if _anim_speed < 0.6 or _step_in > 0.0 or is_caught or is_safe or hidden_in != null:
+	if is_crouching or _anim_speed < 0.6 or _step_in > 0.0 or is_caught or is_safe or hidden_in != null:
 		return
 	var running: bool = _anim_speed > 2.0
 	_step_in = 0.33 if running else 0.55
@@ -157,6 +161,12 @@ func _build_camera() -> void:
 	follow_camera = camera
 
 
+# دفعة للخلف عند الصفعة
+func knock(direction: Vector3) -> void:
+	_knock = direction * 6.0
+	_knock_until = Time.get_ticks_msec() + 300
+
+
 func is_local() -> bool:
 	return is_multiplayer_authority() and not is_bot
 
@@ -185,6 +195,7 @@ func reset_to(pos: Vector3) -> void:
 
 func make_hunter() -> void:
 	is_hunter = true
+	is_crouching = false
 	_set_character("Barbarian")
 	var light := SpotLight3D.new()
 	light.position = Vector3(0, 1.45, -0.4)
@@ -213,6 +224,7 @@ func set_safe() -> void:
 
 func enter_spot(spot: Node3D) -> void:
 	hidden_in = spot
+	is_crouching = false
 	velocity = Vector3.ZERO
 	model.visible = false
 	body_shape.set_deferred("disabled", true)
@@ -239,6 +251,10 @@ func leave_spot(spot: Node3D) -> void:
 
 func _physics_process(delta: float) -> void:
 	_move(delta)
+	# الانحناء: تقصير الشخصية وخفض الكاميرا
+	model.scale.y = lerpf(model.scale.y, 0.6 if is_crouching else 1.0, minf(delta * 12.0, 1.0))
+	if is_local() and pivot != null:
+		pivot.position.y = lerpf(pivot.position.y, 1.3 if is_crouching else 1.7, minf(delta * 8.0, 1.0))
 	_animate(delta)
 	_footsteps(delta)
 
@@ -263,6 +279,11 @@ func _move(delta: float) -> void:
 
 	if is_safe and is_bot:
 		return
+	if Time.get_ticks_msec() < _knock_until:
+		velocity = _knock
+		move_and_slide()
+		_sync.rpc(position, model.rotation.y, 0.0, is_crouching)
+		return
 	var direction: Vector3 = bot_direction
 	if not is_bot:
 		var look: Vector2 = touch.take_look()
@@ -275,6 +296,8 @@ func _move(delta: float) -> void:
 	var speed: float = HUNTER_SPEED if is_hunter else SPEED
 	if is_bot:
 		speed = BOT_SPEED
+	if is_crouching:
+		speed = CROUCH_SPEED
 	if Time.get_ticks_msec() < _boost_until:
 		speed *= 1.5
 	var rate: float = ACCELERATION if direction.length() > 0.05 else BRAKING
@@ -297,11 +320,12 @@ func _move(delta: float) -> void:
 		var yaw: float = atan2(-direction.x, -direction.z)
 		model.rotation.y = lerp_angle(model.rotation.y, yaw, minf(TURN_RATE * delta, 1.0))
 
-	_sync.rpc(position, model.rotation.y, pitch)
+	_sync.rpc(position, model.rotation.y, pitch, is_crouching)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _sync(new_position: Vector3, yaw: float, pitch: float) -> void:
+func _sync(new_position: Vector3, yaw: float, pitch: float, crouching: bool) -> void:
+	is_crouching = crouching
 	target_pitch = pitch
 	target_position = new_position
 	target_yaw = yaw

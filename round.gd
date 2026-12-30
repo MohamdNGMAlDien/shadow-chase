@@ -6,7 +6,7 @@ const BIG_ROUND_SECONDS: float = 240.0   # أربعة فأكثر
 const FINAL_SECONDS: float = 30.0
 const ITEM_COUNT: int = 6
 const GOLDEN_CHANCE: float = 0.25
-const ITEM_POINTS: Array = [Vector3(7, 0, 18.5), Vector3(10.5, 0, 21), Vector3(19, 0, 23), Vector3(24, 0, 21.5), Vector3(6, 0, 9), Vector3(10.5, 0, 12.5), Vector3(21, 0, 14), Vector3(20, 0, 10), Vector3(14.5, 0, 12), Vector3(20, 0, 5.5), Vector3(14.5, 0, 18)]
+const ITEM_POINTS: Array = [Vector3(7, 0, 18.5), Vector3(10.5, 0, 21), Vector3(18, 0, 23), Vector3(24, 0, 21.5), Vector3(6, 0, 9), Vector3(10.5, 0, 12.5), Vector3(21, 0, 14), Vector3(20, 0, 10), Vector3(14.5, 0, 12), Vector3(20, 0, 5.5), Vector3(14.5, 0, 18)]
 const Profile = preload("res://profile.gd")
 const KEY_DELAY: float = 15.0       # بعد انطلاق الصياد
 const WINDOW: float = 1.2           # مهلة زر «تم كشفك!»
@@ -21,7 +21,7 @@ const PICK_DISTANCE: float = 0.9
 const MIN_ZONE_WALK: int = 16      # أقل مسافة مشي بين المفتاح والمنطقة
 const KEY_POINTS: Array = [Vector3(5.5, 0, 18), Vector3(10.5, 0, 22.5), Vector3(23, 0, 22), Vector3(18.5, 0, 18.5), Vector3(10.5, 0, 13.5), Vector3(5.5, 0, 9.5), Vector3(19.5, 0, 12.5), Vector3(23, 0, 11), Vector3(25.5, 0, 4.5), Vector3(14.5, 0, 8)]
 const ZONE_POINTS: Array = [Vector3(10.5, 0, 18), Vector3(6.5, 0, 23), Vector3(24.5, 0, 23), Vector3(19.5, 0, 23.5), Vector3(10.5, 0, 14), Vector3(10.5, 0, 8.5), Vector3(20.5, 0, 9), Vector3(23.5, 0, 14.5), Vector3(22.5, 0, 6)]
-const SEARCH_POINTS: Array = [Vector3(8, 0, 20), Vector3(21, 0, 21.5), Vector3(7, 0, 13), Vector3(20, 0, 13), Vector3(14.5, 0, 5.5), Vector3(24, 0, 5.5), Vector3(14.5, 0, 22)]
+const SEARCH_POINTS: Array = [Vector3(10.5, 0, 20), Vector3(21, 0, 21.5), Vector3(7, 0, 13), Vector3(20, 0, 13), Vector3(14.5, 0, 5.5), Vector3(24, 0, 5.5), Vector3(14.5, 0, 22)]
 
 var main
 var active: bool = false
@@ -214,8 +214,9 @@ func _spot_near(pos: Vector3, reach: float) -> int:
 	return -1
 
 
-func _can_see(from: Vector3, to: Vector3) -> bool:
-	var query := PhysicsRayQueryParameters3D.create(from + Vector3.UP, to + Vector3.UP, 1)
+func _can_see(from: Vector3, to: Vector3, height: float) -> bool:
+	var eye: Vector3 = from + Vector3(0, 1.4, 0)
+	var query := PhysicsRayQueryParameters3D.create(eye, to + Vector3(0, height, 0), 1)
 	return main.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
@@ -230,7 +231,9 @@ func sees(hunter, player) -> bool:
 		var forward: Vector3 = Vector3(0, 0, -1).rotated(Vector3.UP, hunter.model.rotation.y)
 		if forward.angle_to(offset) > deg_to_rad(VIEW_ANGLE):
 			return false
-	return _can_see(hunter.position, player.position)
+	# المنحني أخفض، فتحجبه الحواجز المنخفضة
+	var height: float = 0.55 if player.is_crouching else 1.3
+	return _can_see(hunter.position, player.position, height)
 
 
 func _catch_target(distance: float) -> int:
@@ -352,7 +355,23 @@ func _dodged(victim: int) -> void:
 		hunter.freeze(STUN)
 		hunter.act("Hit_A", STUN)
 	_say("صفعة! آآآه! 👋", 1.8)
+	if player != null and hunter != null:
+		_break_free(player, hunter)
 	main.senses.play_slap()
+
+
+# يُدفع الصياد للخلف، وتمرّ الضحية من خلاله قليلاً فلا يسدّ طريقها
+func _break_free(victim, hunter) -> void:
+	var away: Vector3 = hunter.position - victim.position
+	away.y = 0.0
+	if hunter.is_multiplayer_authority():
+		hunter.knock(away.normalized())
+	victim.add_collision_exception_with(hunter)
+	hunter.add_collision_exception_with(victim)
+	await get_tree().create_timer(2.5).timeout
+	if is_instance_valid(victim) and is_instance_valid(hunter):
+		victim.remove_collision_exception_with(hunter)
+		hunter.remove_collision_exception_with(victim)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -738,6 +757,7 @@ func _bot_hide(bot) -> void:
 				_steer(bot, key.position)
 				return
 	var hunter = _player(hunter_id)
+	bot.is_crouching = bot.position.distance_to(hunter.position) < 7.0 and not escaped.has(bot_id)
 	if escaped.has(bot_id):
 		# يهرب إلى الطرف البعيد عن الصياد
 		var far: Vector3 = SEARCH_POINTS[0]

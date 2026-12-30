@@ -142,6 +142,23 @@ func block(center: Vector3, size: Vector3) -> void:
 				grid.set_point_solid(Vector2i(x, z), true)
 
 
+# حاجز: منخفض (خشب) يخفي المنحني، أو عالٍ (كراتين) يخفي الواقف أيضاً
+func _cover(pos: Vector3, size: Vector3) -> void:
+	var high: bool = size.y > 1.5
+	var color: Color = Color(0.62, 0.46, 0.27) if high else Color(0.42, 0.26, 0.13)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = color.darkened(0.3)
+	var rows: int = 3 if high else 4
+	var row_height: float = size.y / rows
+	for row in rows:
+		var shrink: float = 0.04 * float(row % 2)
+		var layer_size := Vector3(size.x - shrink, row_height - 0.03, size.z - shrink)
+		_box(layer_size, pos + Vector3(0, row_height * (row + 0.5), 0), material if row % 2 == 0 else dark)
+	block(pos, size)
+
+
 # نموذج أثاث. إن كان solid غير صفري صار حاجزاً
 func _prop(file: String, pos: Vector3, yaw: float, solid: Vector3 = Vector3.ZERO) -> void:
 	var scene: PackedScene = load("res://props/" + file + ".gltf")
@@ -186,7 +203,15 @@ func _furnish() -> void:
 	_prop("crate", Vector3(17.7, 0, 8.7), 0.0, Vector3(1.3, 0.55, 1.3))
 	_prop("crate_potatoes", Vector3(17.7, 0, 10.0), 0.0, Vector3(1.3, 0.65, 1.3))
 	_prop("crate_tomatoes", Vector3(18.7, 0, 14.3), 0.0, Vector3(1.3, 0.6, 1.3))
-	_prop("crate", Vector3(21.5, 0, 11.5), 0.3, Vector3(1.3, 0.55, 1.3))
+	# حواجز للالتفاف حولها
+	_cover(Vector3(8, 0, 19.5), Vector3(1.8, 2.2, 1.0))
+	_cover(Vector3(8, 0, 22), Vector3(1.8, 1.2, 0.6))
+	_cover(Vector3(23, 0, 20), Vector3(1.0, 2.2, 1.8))
+	_cover(Vector3(20, 0, 22.5), Vector3(1.8, 1.2, 0.6))
+	_cover(Vector3(21.5, 0, 11.5), Vector3(2.0, 2.2, 1.0))
+	_cover(Vector3(6.5, 0, 11), Vector3(0.6, 1.2, 1.8))
+	_cover(Vector3(15.6, 0, 10), Vector3(0.7, 1.2, 1.6))
+	_cover(Vector3(22, 0, 4.4), Vector3(1.6, 1.2, 0.6))
 	# الممرات
 	_prop("crate", Vector3(13.6, 0, 16), 0.0, Vector3(1.2, 0.55, 1.2))
 	_prop("cabinet_medium_decorated", Vector3(19, 0, 4.35), 0.0, Vector3(1.3, 1.2, 0.65))
