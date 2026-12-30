@@ -18,6 +18,7 @@ const VIEW_RANGE: float = 10.0      # مدى المصباح
 const VIEW_ANGLE: float = 36.0      # نصف زاوية المصباح بالدرجات
 const CLOSE_SIGHT: float = 1.5      # ما يراه حوله خارج الضوء
 const PICK_DISTANCE: float = 0.9
+const MIN_ZONE_WALK: int = 16      # أقل مسافة مشي بين المفتاح والمنطقة
 const KEY_POINTS: Array = [Vector3(5.5, 0, 18), Vector3(10.5, 0, 22.5), Vector3(23, 0, 22), Vector3(18.5, 0, 18.5), Vector3(10.5, 0, 13.5), Vector3(5.5, 0, 9.5), Vector3(19.5, 0, 12.5), Vector3(23, 0, 11), Vector3(25.5, 0, 4.5), Vector3(14.5, 0, 8)]
 const ZONE_POINTS: Array = [Vector3(10.5, 0, 18), Vector3(6.5, 0, 23), Vector3(24.5, 0, 23), Vector3(19.5, 0, 23.5), Vector3(10.5, 0, 14), Vector3(10.5, 0, 8.5), Vector3(20.5, 0, 9), Vector3(23.5, 0, 14.5), Vector3(22.5, 0, 6)]
 const SEARCH_POINTS: Array = [Vector3(8, 0, 20), Vector3(21, 0, 21.5), Vector3(7, 0, 13), Vector3(20, 0, 13), Vector3(14.5, 0, 5.5), Vector3(24, 0, 5.5), Vector3(14.5, 0, 22)]
@@ -404,12 +405,8 @@ func _update_goals() -> void:
 			return
 		keys_spawned = true
 		var key_points: Array = KEY_POINTS.duplicate()
-		var zone_points: Array = ZONE_POINTS.duplicate()
 		key_points.shuffle()
-		zone_points.shuffle()
 		var victims: Array = _victims()
-		for i in victims.size():
-			zones[victims[i]] = zone_points[i % zone_points.size()]
 		_spawn_keys.rpc(key_points.slice(0, victims.size()))
 		return
 	for id in _victims():
@@ -422,17 +419,36 @@ func _update_goals() -> void:
 		# في النهاية تظهر المنطقة حتى لمن لم يجد المفتاح
 		if final_phase and not key_holders.has(id):
 			key_holders[id] = true
+			_assign_zone(id, player.position)
 			if id != bot_id:
-				_show_zone.rpc_id(id, zones.get(id, ZONE_POINTS[0]))
+				_show_zone.rpc_id(id, zones[id])
 		if not key_holders.has(id):
 			for i in keys.size():
 				if keys[i] != null and _flat_distance(player.position, keys[i].position) < PICK_DISTANCE:
+					_assign_zone(id, keys[i].position)
 					_key_taken.rpc(i, id)
 					if id != bot_id:
-						_show_zone.rpc_id(id, zones.get(id, ZONE_POINTS[0]))
+						_show_zone.rpc_id(id, zones[id])
 					break
 		elif _flat_distance(player.position, zones[id]) < PICK_DISTANCE:
 			_reached_safety.rpc(id)
+
+
+# منطقة بعيدة مشياً عن المكان المعطى، وغير محجوزة للاعب آخر
+func _assign_zone(id: int, from: Vector3) -> void:
+	var far_enough: Array = []
+	var farthest: Vector3 = ZONE_POINTS[0]
+	var best: int = -1
+	for point in ZONE_POINTS:
+		if zones.values().has(point):
+			continue
+		var steps: int = main.world.walk_distance(from, point)
+		if steps >= MIN_ZONE_WALK:
+			far_enough.append(point)
+		if steps > best:
+			best = steps
+			farthest = point
+	zones[id] = far_enough.pick_random() if far_enough.size() > 0 else farthest
 
 
 func _check_end() -> void:
@@ -486,6 +502,7 @@ func _spawn_items(points: Array, golden: int) -> void:
 			mesh.size = Vector3(0.18, 0.18, 0.18)
 			var node := _part(item, mesh, Vector3.ONE, Vector3(0, 0.6, 0), gem)
 			node.rotation = Vector3(PI / 4.0, 0, PI / 4.0)
+		item.visible = _local_id() != hunter_id
 		main.add_child(item)
 		items.append(item)
 
@@ -591,9 +608,11 @@ func _spawn_keys(points: Array) -> void:
 			mesh.mesh = box
 			mesh.position = part[1]
 			key.add_child(mesh)
+		key.visible = _local_id() != hunter_id
 		main.add_child(key)
 		keys.append(key)
-	_say("ظهرت المفاتيح!")
+	if _local_id() != hunter_id:
+		_say("ظهرت المفاتيح!")
 
 
 @rpc("authority", "call_local", "reliable")

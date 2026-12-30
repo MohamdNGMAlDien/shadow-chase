@@ -203,6 +203,11 @@ func next_step(from: Vector3, to: Vector3) -> Vector3:
 	return Vector3(path[1].x + 0.5, 0, path[1].y + 0.5)
 
 
+# طول الطريق بالأمتار تقريباً
+func walk_distance(from: Vector3, to: Vector3) -> int:
+	return grid.get_id_path(_free_cell(from), _free_cell(to), true).size()
+
+
 func _free_cell(pos: Vector3) -> Vector2i:
 	var cell := Vector2i(clampi(floori(pos.x), 0, WIDTH - 1), clampi(floori(pos.z), 0, DEPTH - 1))
 	if not grid.is_point_solid(cell):
