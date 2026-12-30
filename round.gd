@@ -6,7 +6,6 @@ const BIG_ROUND_SECONDS: float = 240.0   # أربعة فأكثر
 const FINAL_SECONDS: float = 30.0
 const ITEM_COUNT: int = 6
 const GOLDEN_CHANCE: float = 0.25
-const ITEM_POINTS: Array = [Vector3(7, 0, 18.5), Vector3(10.5, 0, 21), Vector3(18, 0, 23), Vector3(24, 0, 21.5), Vector3(6, 0, 9), Vector3(10.5, 0, 12.5), Vector3(21, 0, 14), Vector3(20, 0, 10), Vector3(14.5, 0, 12), Vector3(20, 0, 5.5), Vector3(14.5, 0, 18)]
 const Profile = preload("res://profile.gd")
 const KEY_DELAY: float = 15.0       # بعد انطلاق الصياد
 const WINDOW: float = 1.2           # مهلة زر «تم كشفك!»
@@ -22,9 +21,6 @@ const VIEW_ANGLE: float = 36.0      # نصف زاوية المصباح بالد�
 const CLOSE_SIGHT: float = 1.5      # ما يراه حوله خارج الضوء
 const PICK_DISTANCE: float = 0.9
 const MIN_ZONE_WALK: int = 16      # أقل مسافة مشي بين المفتاح والمنطقة
-const KEY_POINTS: Array = [Vector3(5.5, 0, 18), Vector3(10.5, 0, 22.5), Vector3(23, 0, 22), Vector3(18.5, 0, 18.5), Vector3(10.5, 0, 13.5), Vector3(5.5, 0, 9.5), Vector3(19.5, 0, 12.5), Vector3(23, 0, 11), Vector3(25.5, 0, 4.5), Vector3(14.5, 0, 8)]
-const ZONE_POINTS: Array = [Vector3(10.5, 0, 18), Vector3(6.5, 0, 23), Vector3(24.5, 0, 23), Vector3(19.5, 0, 23.5), Vector3(10.5, 0, 14), Vector3(10.5, 0, 8.5), Vector3(20.5, 0, 9), Vector3(23.5, 0, 14.5), Vector3(22.5, 0, 6)]
-const SEARCH_POINTS: Array = [Vector3(10.5, 0, 20), Vector3(21, 0, 21.5), Vector3(7, 0, 13), Vector3(20, 0, 13), Vector3(14.5, 0, 5.5), Vector3(24, 0, 5.5), Vector3(14.5, 0, 22)]
 
 var main
 var active: bool = false
@@ -74,6 +70,7 @@ var dodges_by: Dictionary = {}
 var totals: Dictionary = {}
 var hunted: Array = []              # من كان صياداً في هذه المباراة
 var match_over: bool = false
+var map_index: int = 0
 var catches: int = 0
 var awarded: bool = false
 var listen_cooldown: float = 0.0
@@ -145,8 +142,11 @@ func _reset() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func start_round(hunter: int, delay: float, match_totals: Dictionary, match_hunted: Array) -> void:
+func start_round(hunter: int, delay: float, match_totals: Dictionary, match_hunted: Array, map: int, variation: int) -> void:
 	_reset()
+	map_index = map
+	main.rebuild_world(map, variation)
+	_say("الخريطة: " + main.world.data["name"], 2.5)
 	totals = match_totals.duplicate()
 	hunted = match_hunted.duplicate()
 	active = true
@@ -158,7 +158,7 @@ func start_round(hunter: int, delay: float, match_totals: Dictionary, match_hunt
 	time_left = round_length
 	for player in main.players.get_children():
 		var id: int = int(str(player.name))
-		player.reset_to(Vector3(14.5 + (id % 3 - 1) * 0.9, 0.1, 23.0))
+		player.reset_to(main.world.data["start"] + Vector3((id % 3 - 1) * 0.9, 0.1, 0))
 		if id == hunter:
 			player.make_hunter()
 			player.freeze(delay)
@@ -553,7 +553,7 @@ func _victims() -> Array:
 func _update_goals() -> void:
 	if wait_left <= 0.0 and not items_spawned:
 		items_spawned = true
-		var spots: Array = ITEM_POINTS.duplicate()
+		var spots: Array = main.world.data["item_points"].duplicate()
 		spots.shuffle()
 		var golden: int = randi() % ITEM_COUNT if randf() < GOLDEN_CHANCE else -1
 		_spawn_items.rpc(spots.slice(0, ITEM_COUNT), golden)
@@ -561,7 +561,7 @@ func _update_goals() -> void:
 		if wait_left > 0.0 or time_left > round_length - KEY_DELAY:
 			return
 		keys_spawned = true
-		var key_points: Array = KEY_POINTS.duplicate()
+		var key_points: Array = main.world.data["key_points"].duplicate()
 		key_points.shuffle()
 		var victims: Array = _victims()
 		_spawn_keys.rpc(key_points.slice(0, victims.size()))
@@ -594,9 +594,9 @@ func _update_goals() -> void:
 # منطقة بعيدة مشياً عن المكان المعطى، وغير محجوزة للاعب آخر
 func _assign_zone(id: int, from: Vector3) -> void:
 	var far_enough: Array = []
-	var farthest: Vector3 = ZONE_POINTS[0]
+	var farthest: Vector3 = main.world.data["zone_points"][0]
 	var best: int = -1
-	for point in ZONE_POINTS:
+	for point in main.world.data["zone_points"]:
 		if zones.values().has(point):
 			continue
 		var steps: int = main.world.walk_distance(from, point)
@@ -908,7 +908,7 @@ func _bot_hunt(bot) -> void:
 	# لا يرى أحداً: يجول ويفحص المخابئ
 	if not bot_has_goal:
 		if bot_points.is_empty():
-			bot_points = SEARCH_POINTS.duplicate()
+			bot_points = main.world.data["search_points"].duplicate()
 			for spot in main.spots:
 				bot_points.append(spot.entry_point)
 			bot_points.shuffle()
@@ -944,8 +944,8 @@ func _bot_hide(bot) -> void:
 	bot.is_crouching = bot.position.distance_to(hunter.position) < 7.0 and not escaped.has(bot_id)
 	if escaped.has(bot_id):
 		# يهرب إلى الطرف البعيد عن الصياد
-		var far: Vector3 = SEARCH_POINTS[0]
-		for point in SEARCH_POINTS:
+		var far: Vector3 = main.world.data["search_points"][0]
+		for point in main.world.data["search_points"]:
 			if hunter.position.distance_to(point) > hunter.position.distance_to(far):
 				far = point
 		_steer(bot, far)

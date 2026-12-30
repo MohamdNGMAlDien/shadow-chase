@@ -10,6 +10,7 @@ const SpotScript = preload("res://hiding_spot.gd")
 const PeekScript = preload("res://peek.gd")
 const Profile = preload("res://profile.gd")
 const MapScript = preload("res://minimap.gd")
+const Maps = preload("res://maps.gd")
 const SensesScript = preload("res://senses.gd")
 const RoundScript = preload("res://round.gd")
 const BOT_ID: int = 2
@@ -41,14 +42,7 @@ var join_button: Button
 
 func _ready() -> void:
 	_build_world()
-	# المخابئ: النوع، المكان، الاتجاه
-	_add_spot("bed", Vector3(4.6, 0, 20), 0.0)
-	_add_spot("wardrobe", Vector3(4.4, 0, 22.8), PI)
-	_add_spot("wardrobe", Vector3(25.6, 0, 19), 0.0)
-	_add_spot("wardrobe", Vector3(4.4, 0, 13.5), PI)
-	_add_spot("wardrobe", Vector3(24.6, 0, 9), 0.0)
-	_add_spot("bed", Vector3(24.4, 0, 13), PI)
-	_add_spot("wardrobe", Vector3(26.6, 0, 5.5), 0.0)
+	rebuild_world(0, 0)
 	players = Node3D.new()
 	players.name = "Players"
 	add_child(players)
@@ -80,7 +74,6 @@ func _build_world() -> void:
 
 	world = WorldScript.new()
 	add_child(world)
-	world.build()
 	world.environment = env
 
 
@@ -230,7 +223,7 @@ func _solo(as_hunter: bool) -> void:
 	game.bot_id = BOT_ID
 	exit_button.visible = true
 	var first: int = 1 if as_hunter else BOT_ID
-	game.start_round.rpc(first, 10.0, {}, [first])
+	game.start_round.rpc(first, 10.0, {}, [first], randi() % Maps.ALL.size(), randi())
 
 
 # في اللعب الجماعي: المضيف هو الصياد
@@ -243,7 +236,7 @@ func _start_chase() -> void:
 	for i in spots.size():
 		if spots[i].occupant != 0:
 			_set_occupant.rpc(i, 0)
-	game.start_round.rpc(1, 20.0, {}, [1])
+	game.start_round.rpc(1, 20.0, {}, [1], randi() % Maps.ALL.size(), randi())
 
 
 # المضيف يبدأ جولة جديدة، وينتقل دور الصياد للاعب التالي
@@ -260,6 +253,8 @@ func _rematch() -> void:
 	var next_hunter: int = ids[(ids.find(game.hunter_id) + 1) % ids.size()]
 	var match_totals: Dictionary = {}
 	var match_hunted: Array = []
+	# الخريطة ثابتة طوال المباراة، وتتغير عشوائياً مع المباراة الجديدة
+	var map_index: int = randi() % Maps.ALL.size() if game.match_over else game.map_index
 	if not game.match_over:
 		match_totals = game.totals
 		match_hunted = game.hunted.duplicate()
@@ -274,7 +269,7 @@ func _rematch() -> void:
 	var solo: bool = game.bot_id != 0
 	if not solo:
 		multiplayer.multiplayer_peer.refuse_new_connections = true
-	game.start_round.rpc(next_hunter, 10.0 if solo else 20.0, match_totals, match_hunted)
+	game.start_round.rpc(next_hunter, 10.0 if solo else 20.0, match_totals, match_hunted, map_index, randi())
 
 
 func _leave_game() -> void:
@@ -355,7 +350,7 @@ func _spawn(id: int, is_bot: bool = false) -> void:
 	var player: CharacterBody3D = PlayerScript.new()
 	player.name = str(id)
 	player.touch = touch
-	player.position = Vector3(14.5 + (id % 3 - 1) * 0.9, 0.1, 23.0)
+	player.position = world.data["start"] + Vector3((id % 3 - 1) * 0.9, 0.1, 0)
 	player.is_bot = is_bot
 	player.set_multiplayer_authority(1 if is_bot else id)
 	players.add_child(player)
@@ -375,6 +370,17 @@ func _despawn(id: int) -> void:
 
 
 # ---------- المخابئ: المضيف هو من يقرر ----------
+
+# بناء الخريطة ومخابئها من جديد
+func rebuild_world(map_index: int, variation: int) -> void:
+	for spot in spots:
+		remove_child(spot)
+		spot.queue_free()
+	spots.clear()
+	world.build(map_index, variation)
+	for spot in world.spot_list:
+		_add_spot(spot[0], spot[1], spot[2])
+
 
 func _add_spot(kind: String, pos: Vector3, turn: float) -> void:
 	var spot: Node3D = SpotScript.new()

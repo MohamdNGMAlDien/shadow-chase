@@ -48,6 +48,9 @@ jobs:
           godot=/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64
           mkdir -p build
           $godot --headless --path . --import 2>&1 | tee import.log
+          timeout 600 $godot --headless --fixed-fps 60 --path . --script ci/smoke.gd 2>&1 | tee smoke.log
+          grep -q "SMOKE OK" smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error" smoke.log; then exit 1; fi
           $godot --headless --path . --export-debug Android build/shadow-chase.apk 2>&1 | tee export.log
           test -s build/shadow-chase.apk
           if grep -E "SCRIPT ERROR|Parse Error" import.log export.log; then exit 1; fi

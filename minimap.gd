@@ -3,8 +3,7 @@ extends Control
 # الضحية: ترى نفسها ومنطقتها الآمنة، وترى الصياد أثناء إنصاته
 # الصياد: يرى نفسه، ويرى من ليس في مخبأ أثناء الإنصات
 
-const CELL: float = 8.0
-const WorldScript = preload("res://world.gd")
+const MAP_WIDTH: float = 240.0
 
 var main
 
@@ -19,19 +18,21 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	var game = main.game
-	var origin := Vector2(size.x - WorldScript.WIDTH * CELL - 20.0, 185.0)
-	draw_rect(Rect2(origin, Vector2(WorldScript.WIDTH, WorldScript.DEPTH) * CELL), Color(0, 0, 0, 0.55))
-	for area in WorldScript.AREAS:
+	var world = main.world
+	var cell: float = MAP_WIDTH / world.width
+	var origin := Vector2(size.x - MAP_WIDTH - 20.0, 185.0)
+	draw_rect(Rect2(origin, Vector2(world.width, world.depth) * cell), Color(0, 0, 0, 0.55))
+	for area in world.areas:
 		var rect: Rect2i = area[0]
-		draw_rect(Rect2(origin + Vector2(rect.position) * CELL, Vector2(rect.size) * CELL), Color(0.55, 0.57, 0.65, 0.75))
+		draw_rect(Rect2(origin + Vector2(rect.position) * cell, Vector2(rect.size) * cell), Color(0.55, 0.57, 0.65, 0.75))
 	var me: int = multiplayer.get_unique_id()
 	var hunting: bool = me == game.hunter_id
 	var listening: bool = game.listen_in >= 0.0 or game.reveal_left > 0.0
 	if not hunting and game.my_zone != null:
-		draw_circle(origin + Vector2(game.my_zone.position.x, game.my_zone.position.z) * CELL, 7.0, Color(0.2, 1.0, 0.4))
+		draw_circle(origin + Vector2(game.my_zone.position.x, game.my_zone.position.z) * cell, 7.0, Color(0.2, 1.0, 0.4))
 	for player in main.players.get_children():
 		var id: int = int(str(player.name))
-		var point: Vector2 = origin + Vector2(player.position.x, player.position.z) * CELL
+		var point: Vector2 = origin + Vector2(player.position.x, player.position.z) * cell
 		if id == game.hunter_id:
 			if hunting or listening:
 				_arrow(point, player, Color(1.0, 0.2, 0.2))
