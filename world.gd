@@ -142,6 +142,22 @@ func block(center: Vector3, size: Vector3) -> void:
 				grid.set_point_solid(Vector2i(x, z), true)
 
 
+# جدار حركة خفي: يمنع صعود اللاعب فوق الأثاث المنخفض
+# على طبقة منفصلة، فلا يحجب رؤية الصياد ولا الكاميرا
+func _blocker(center: Vector3, solid: Vector3) -> void:
+	if solid.y >= 1.0:
+		return
+	var body := StaticBody3D.new()
+	body.collision_layer = 8
+	body.position = Vector3(center.x, 0.5, center.z)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(solid.x, 1.0, solid.z)
+	shape.shape = box
+	body.add_child(shape)
+	add_child(body)
+
+
 # حاجز: منخفض (خشب) يخفي المنحني، أو عالٍ (كراتين) يخفي الواقف أيضاً
 func _cover(pos: Vector3, size: Vector3) -> void:
 	var high: bool = size.y > 1.5
@@ -176,6 +192,7 @@ func _prop(file: String, pos: Vector3, yaw: float, solid: Vector3 = Vector3.ZERO
 		shape.shape = box
 		body.add_child(shape)
 		add_child(body)
+		_blocker(body.position, solid)
 		block(pos, solid)
 
 

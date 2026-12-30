@@ -42,7 +42,7 @@ var _boost_until: int = 0
 
 func _ready() -> void:
 	collision_layer = 2       # طبقة اللاعبين
-	collision_mask = 1 | 2    # يصطدم بالجدران وبالآخرين
+	collision_mask = 1 | 2 | 8    # يصطدم بالجدران وبالآخرين
 	target_position = position
 	_build_body()
 	if is_local():
