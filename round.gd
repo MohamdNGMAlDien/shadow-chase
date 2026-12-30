@@ -66,9 +66,14 @@ var items: Array = []               # مجسمات الأغراض، و null بع
 var golden_index: int = -1
 var items_spawned: bool = false
 var final_phase: bool = false
-var my_items: int = 0
-var my_golden: int = 0
-var my_dodges: int = 0
+var items_by: Dictionary = {}       # لكل لاعب، وتُحسب عند جميع الأجهزة
+var golden_by: Dictionary = {}
+var dodges_by: Dictionary = {}
+
+# المباراة: جولات حتى يأخذ كل لاعب دور الصياد
+var totals: Dictionary = {}
+var hunted: Array = []              # من كان صياداً في هذه المباراة
+var match_over: bool = false
 var catches: int = 0
 var awarded: bool = false
 var listen_cooldown: float = 0.0
@@ -122,9 +127,10 @@ func _reset() -> void:
 	reveal_left = 0.0
 	message = ""
 	message_left = 0.0
-	my_items = 0
-	my_golden = 0
-	my_dodges = 0
+	items_by.clear()
+	golden_by.clear()
+	dodges_by.clear()
+	match_over = false
 	catches = 0
 	for spot in main.spots:
 		spot.occupant = 0
@@ -139,8 +145,10 @@ func _reset() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func start_round(hunter: int, delay: float) -> void:
+func start_round(hunter: int, delay: float, match_totals: Dictionary, match_hunted: Array) -> void:
 	_reset()
+	totals = match_totals.duplicate()
+	hunted = match_hunted.duplicate()
 	active = true
 	over = false
 	hunter_id = hunter
@@ -470,8 +478,7 @@ func _catch_started(victim: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _dodged(victim: int) -> void:
 	dodge_left = 0.0
-	if victim == _local_id():
-		my_dodges += 1
+	dodges_by[victim] = dodges_by.get(victim, 0) + 1
 	var player = _player(victim)
 	if player != null:
 		player.unfreeze()
@@ -528,6 +535,7 @@ func _finish(text: String) -> void:
 		main.rematch_button.visible = true
 		multiplayer.multiplayer_peer.refuse_new_connections = false
 	award()
+	_show_board()
 
 
 # ---------- المفاتيح والمناطق الآمنة ----------
@@ -673,24 +681,22 @@ func _item_taken(index: int, victim: int) -> void:
 		return
 	items[index].queue_free()
 	items[index] = null
+	if index == golden_index:
+		golden_by[victim] = golden_by.get(victim, 0) + 1
+	else:
+		items_by[victim] = items_by.get(victim, 0) + 1
 	if victim == _local_id():
 		main.senses.pickup.play()
 		if index == golden_index:
-			my_golden += 1
 			_say("وجدت القط الذهبي! 🐈", 2.5)
 		else:
-			my_items += 1
 			_say("+1 غرض", 1.2)
 
 
 # ---------- النقاط والمكافآت ----------
 
-func award() -> void:
-	var id: int = _local_id()
-	if awarded or not active or _player(id) == null:
-		return
-	awarded = true
-	var data: Dictionary = Profile.load_data()
+# نقاط لاعب في هذه الجولة مع تفصيلها
+func _score(id: int) -> Dictionary:
 	var lines: Array = []
 	var total: int = 0
 	if id == hunter_id:
@@ -699,30 +705,75 @@ func award() -> void:
 		if catches > 0 and safe.is_empty():
 			total += 20
 			lines.append("لم ينجُ أحد: +20")
-		data["catches"] += catches
 	else:
 		var escaped_safely: bool = safe.has(id)
-		var loot: int = my_items * 10 + my_golden * 20
+		var loot: int = items_by.get(id, 0) * 10 + golden_by.get(id, 0) * 20
 		if escaped_safely:
 			total += 30
 			lines.append("الوصول للأمان: +30")
-			data["escapes"] += 1
 		else:
 			loot = loot / 2
 		if loot > 0:
 			lines.append("الأغراض: +" + str(loot) + ("" if escaped_safely else " (النصف)"))
-		total += loot + my_dodges * 5
-		if my_dodges > 0:
-			lines.append("الإفلات: +" + str(my_dodges * 5))
-		data["golden"] += my_golden
-	var coins: int = total / 10
+		var dodge_points: int = dodges_by.get(id, 0) * 5
+		if dodge_points > 0:
+			lines.append("الإفلات: +" + str(dodge_points))
+		total += loot + dodge_points
+	return {"total": total, "lines": lines}
+
+
+# حفظ نقاطي في ملفي الشخصي
+func award() -> void:
+	var id: int = _local_id()
+	if awarded or not active or _player(id) == null:
+		return
+	awarded = true
+	var score: Dictionary = _score(id)
+	var total: int = score["total"]
+	var data: Dictionary = Profile.load_data()
+	if id == hunter_id:
+		data["catches"] += catches
+	else:
+		if safe.has(id):
+			data["escapes"] += 1
+		data["golden"] += golden_by.get(id, 0)
 	data["points"] += total
-	data["coins"] += coins
+	data["coins"] += total / 10
 	data["rounds"] += 1
 	Profile.save_data(data)
+
+
+# لوحة المباراة بعد كل جولة
+func _show_board() -> void:
+	var ids: Array = []
+	match_over = true
+	for player in main.players.get_children():
+		var id: int = int(str(player.name))
+		ids.append(id)
+		totals[id] = totals.get(id, 0) + _score(id)["total"]
+		if not hunted.has(id):
+			match_over = false
+	ids.sort_custom(func(a, b): return totals[a] > totals[b])
+
+	var mine: Dictionary = _score(_local_id())
+	var lines: Array = []
+	if match_over:
+		lines.append("انتهت المباراة!")
+	else:
+		lines.append("الجولة " + str(hunted.size()) + " من " + str(ids.size()))
+	lines.append("جولتك: " + str(mine["total"]) + " نقطة")
+	lines.append("  |  ".join(mine["lines"]))
 	lines.append("")
-	lines.append("مجموع الجولة: " + str(total) + " نقطة، " + str(coins) + " عملة")
+	for i in ids.size():
+		lines.append(str(i + 1) + ". " + main.name_of(ids[i]) + " — " + str(totals[ids[i]]))
+	if match_over and ids.size() > 1:
+		lines.append("")
+		if totals[ids[0]] == totals[ids[1]]:
+			lines.append("تعادل!")
+		else:
+			lines.append("الفائز: " + main.name_of(ids[0]) + " 🏆")
 	main.show_results("\n".join(lines))
+	main.rematch_button.text = "مباراة جديدة" if match_over else "الجولة التالية (تبديل الأدوار)"
 
 
 func _glow(color: Color) -> StandardMaterial3D:

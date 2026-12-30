@@ -16,6 +16,7 @@ const BOT_ID: int = 2
 const REACH: float = 1.3
 
 var spots: Array = []
+var names: Dictionary = {}           # أسماء اللاعبين حسب رقمهم
 var peek: Control
 var world: Node3D
 var game: Node
@@ -153,7 +154,8 @@ func _build_ui() -> void:
 	results.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	results.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	results.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	results.add_theme_font_size_override("font_size", 40)
+	results.offset_bottom = -140
+	results.add_theme_font_size_override("font_size", 32)
 	results.add_theme_color_override("font_outline_color", Color.BLACK)
 	results.add_theme_constant_override("outline_size", 14)
 	results.visible = false
@@ -227,7 +229,8 @@ func _solo(as_hunter: bool) -> void:
 	_spawn(BOT_ID, true)
 	game.bot_id = BOT_ID
 	exit_button.visible = true
-	game.start_round.rpc(1 if as_hunter else BOT_ID, 10.0)
+	var first: int = 1 if as_hunter else BOT_ID
+	game.start_round.rpc(first, 10.0, {}, [first])
 
 
 # في اللعب الجماعي: المضيف هو الصياد
@@ -240,7 +243,7 @@ func _start_chase() -> void:
 	for i in spots.size():
 		if spots[i].occupant != 0:
 			_set_occupant.rpc(i, 0)
-	game.start_round.rpc(1, 20.0)
+	game.start_round.rpc(1, 20.0, {}, [1])
 
 
 # المضيف يبدأ جولة جديدة، وينتقل دور الصياد للاعب التالي
@@ -255,10 +258,23 @@ func _rematch() -> void:
 		return
 	ids.sort()
 	var next_hunter: int = ids[(ids.find(game.hunter_id) + 1) % ids.size()]
+	var match_totals: Dictionary = {}
+	var match_hunted: Array = []
+	if not game.match_over:
+		match_totals = game.totals
+		match_hunted = game.hunted.duplicate()
+		# أول من لم يأخذ دور الصياد بعد، بالترتيب
+		var start: int = ids.find(game.hunter_id) + 1
+		for i in ids.size():
+			var candidate: int = ids[(start + i) % ids.size()]
+			if not match_hunted.has(candidate):
+				next_hunter = candidate
+				break
+	match_hunted.append(next_hunter)
 	var solo: bool = game.bot_id != 0
 	if not solo:
 		multiplayer.multiplayer_peer.refuse_new_connections = true
-	game.start_round.rpc(next_hunter, 10.0 if solo else 20.0)
+	game.start_round.rpc(next_hunter, 10.0 if solo else 20.0, match_totals, match_hunted)
 
 
 func _leave_game() -> void:
@@ -330,6 +346,7 @@ func _start_game() -> void:
 	profile_box.visible = false
 	touch.visible = true
 	_spawn(multiplayer.get_unique_id())
+	_set_name.rpc(Profile.load_data()["name"])
 
 
 func _spawn(id: int, is_bot: bool = false) -> void:
@@ -369,8 +386,21 @@ func _add_spot(kind: String, pos: Vector3, turn: float) -> void:
 	spots.append(spot)
 
 
+@rpc("any_peer", "call_local", "reliable")
+func _set_name(player_name: String) -> void:
+	names[multiplayer.get_remote_sender_id()] = player_name.left(16)
+
+
+func name_of(id: int) -> String:
+	if game.bot_id == id:
+		return "الروبوت"
+	return names.get(id, "لاعب")
+
+
 func _on_peer_joined(id: int) -> void:
 	_spawn(id)
+	if touch.visible:
+		_set_name.rpc_id(id, Profile.load_data()["name"])
 	if multiplayer.is_server():
 		for i in spots.size():
 			if spots[i].occupant != 0:
