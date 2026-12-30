@@ -9,6 +9,7 @@ const WorldScript = preload("res://world.gd")
 const SpotScript = preload("res://hiding_spot.gd")
 const PeekScript = preload("res://peek.gd")
 const Profile = preload("res://profile.gd")
+const MapScript = preload("res://minimap.gd")
 const SensesScript = preload("res://senses.gd")
 const RoundScript = preload("res://round.gd")
 const BOT_ID: int = 2
@@ -96,6 +97,13 @@ func _build_ui() -> void:
 	blindfold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	blindfold.visible = false
 	layer.add_child(blindfold)
+
+	var minimap: Control = MapScript.new()
+	minimap.main = self
+	minimap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap.visible = false
+	layer.add_child(minimap)
 
 	touch = TouchScript.new()
 	touch.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -363,7 +371,9 @@ func _process(_delta: float) -> void:
 	if player == null:
 		return
 	var id: int = multiplayer.get_unique_id()
-	if player.is_hunter or player.hidden_in != null or game.over or game.is_done(id):
+	if player.is_hunter:
+		touch.set_crouch(game.listen_text() if game.active and not game.over and game.wait_left <= 0.0 else "")
+	elif player.hidden_in != null or game.over or game.is_done(id):
 		touch.set_crouch("")
 	else:
 		touch.set_crouch("قف" if player.is_crouching else "انحنِ")
@@ -379,7 +389,11 @@ func _process(_delta: float) -> void:
 
 func _on_crouch() -> void:
 	var player: Node3D = _local_player()
-	if player != null:
+	if player == null:
+		return
+	if player.is_hunter:
+		game.listen()
+	else:
 		player.is_crouching = not player.is_crouching
 
 

@@ -14,6 +14,9 @@ const TOLERANCE: float = 0.15       # سماحية تأخر الشبكة
 const CATCH_DISTANCE: float = 1.5
 const STUN: float = 1.5
 const BOOST: float = 2.0
+const LISTEN_WARNING: float = 1.5   # مهلة للضحايا قبل ظهورهم، والصياد ثابت
+const LISTEN_SHOW: float = 2.0
+const LISTEN_COOLDOWN: float = 25.0
 const VIEW_RANGE: float = 10.0      # مدى المصباح
 const VIEW_ANGLE: float = 36.0      # نصف زاوية المصباح بالدرجات
 const CLOSE_SIGHT: float = 1.5      # ما يراه حوله خارج الضوء
@@ -68,6 +71,9 @@ var my_golden: int = 0
 var my_dodges: int = 0
 var catches: int = 0
 var awarded: bool = false
+var listen_cooldown: float = 0.0
+var listen_in: float = -1.0
+var reveal_left: float = 0.0
 
 
 func _player(id: int):
@@ -93,6 +99,7 @@ func start_round(hunter: int, delay: float) -> void:
 	over = false
 	hunter_id = hunter
 	wait_left = delay
+	listen_cooldown = 10.0
 	round_length = BIG_ROUND_SECONDS if main.players.get_child_count() > 3 else ROUND_SECONDS
 	time_left = round_length
 	for player in main.players.get_children():
@@ -115,6 +122,7 @@ func _process(delta: float) -> void:
 		else:
 			time_left -= delta
 			main.blindfold.visible = false
+			_update_listen(delta)
 			if time_left <= FINAL_SECONDS and not final_phase:
 				_start_final()
 		if multiplayer.is_server():
@@ -165,6 +173,76 @@ func _host_update(delta: float) -> void:
 		_check_end()
 	if bot_id != 0 and not over:
 		_bot_update()
+
+
+# ---------- الإنصات ----------
+
+func listen_text() -> String:
+	if listen_cooldown > 0.0:
+		return "أنصت " + str(ceili(listen_cooldown))
+	return "أنصت"
+
+
+func listen() -> void:
+	if listen_cooldown <= 0.0:
+		_request_listen.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_listen() -> void:
+	if multiplayer.is_server():
+		_try_listen(multiplayer.get_remote_sender_id())
+
+
+func _try_listen(id: int) -> void:
+	if _hunter_ready(id) and listen_cooldown <= 0.0:
+		_listen_started.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _listen_started() -> void:
+	listen_cooldown = LISTEN_COOLDOWN
+	listen_in = LISTEN_WARNING
+	var hunter = _player(hunter_id)
+	if hunter != null:
+		hunter.freeze(LISTEN_WARNING)
+	if _local_id() == hunter_id:
+		_say("تنصت...", LISTEN_WARNING)
+	else:
+		_say("الصياد ينصت! اختبئ!", LISTEN_WARNING)
+		main.senses.sting.play()
+		Input.vibrate_handheld(150)
+
+
+func _update_listen(delta: float) -> void:
+	listen_cooldown = maxf(listen_cooldown - delta, 0.0)
+	reveal_left = maxf(reveal_left - delta, 0.0)
+	if listen_in < 0.0:
+		return
+	listen_in -= delta
+	if listen_in >= 0.0:
+		return
+	reveal_left = LISTEN_SHOW
+	var me = _player(_local_id())
+	if _local_id() != hunter_id and me != null and me.hidden_in == null and not is_done(_local_id()):
+		_say("إنه يراك على الخريطة!", LISTEN_SHOW)
+	if multiplayer.is_server() and hunter_id == bot_id:
+		_bot_use_reveal()
+
+
+# الصياد الآلي يتجه إلى أقرب من ظهر له
+func _bot_use_reveal() -> void:
+	var bot = _player(bot_id)
+	var best: float = 1000.0
+	for player in main.players.get_children():
+		var id: int = int(str(player.name))
+		if id == bot_id or is_done(id) or player.hidden_in != null:
+			continue
+		var distance: float = bot.position.distance_to(player.position)
+		if distance < best:
+			best = distance
+			bot_last_seen = player.position
+			bot_chasing = true
 
 
 # ---------- الزر ----------
@@ -714,6 +792,9 @@ func _bot_hunt(bot) -> void:
 			bot_chasing = true
 			_steer(bot, player.position)
 			return
+	if not bot_chasing and listen_cooldown <= 0.0:
+		_try_listen(bot_id)
+		return
 	# فقد أثره: يذهب إلى آخر مكان رآه فيه
 	if bot_chasing:
 		if _flat_distance(bot.position, bot_last_seen) < 0.8:
