@@ -73,6 +73,7 @@ func _build_world() -> void:
 	world = WorldScript.new()
 	add_child(world)
 	world.build()
+	world.environment = env
 
 
 func _build_ui() -> void:

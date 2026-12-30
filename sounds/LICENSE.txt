@@ -1,0 +1,4 @@
+All files are CC0 1.0 (public domain).
+step*, thud, bell, slap: Kenney Impact Sounds (kenney.nl)
+breath: 80 CC0 creature SFX (opengameart.org)
+Obtained from https://github.com/Robj1925/free-sfx-library

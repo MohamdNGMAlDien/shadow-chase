@@ -23,6 +23,8 @@ var animator: AnimationPlayer
 var _last_position: Vector3
 var _anim_speed: float = 0.0
 var _action_until: int = 0
+var step_sound: AudioStreamPlayer3D
+var _step_in: float = 0.0
 var is_bot: bool = false
 var bot_direction: Vector3 = Vector3.ZERO
 var is_hunter: bool = false
@@ -58,6 +60,24 @@ func _build_body() -> void:
 	var id: int = int(str(name))
 	_set_character("Rogue_Hooded" if id % 2 == 1 else "Mage")
 	_last_position = position
+
+	step_sound = AudioStreamPlayer3D.new()
+	step_sound.unit_size = 4.0
+	step_sound.max_distance = 16.0
+	add_child(step_sound)
+
+
+# صوت المشي والجري
+func _footsteps(delta: float) -> void:
+	_step_in -= delta
+	if _anim_speed < 0.6 or _step_in > 0.0 or is_caught or is_safe or hidden_in != null:
+		return
+	var running: bool = _anim_speed > 2.0
+	_step_in = 0.33 if running else 0.55
+	step_sound.stream = load("res://sounds/step" + str(randi() % 4) + ".ogg")
+	step_sound.volume_db = 2.0 if running else -8.0
+	step_sound.pitch_scale = randf_range(0.9, 1.1) * (0.8 if is_hunter else 1.0)
+	step_sound.play()
 
 
 # شخصيات KayKit المجانية (رخصة CC0)
@@ -169,8 +189,9 @@ func make_hunter() -> void:
 	var light := SpotLight3D.new()
 	light.position = Vector3(0, 1.2, -0.45)
 	light.spot_range = 7.5
-	light.spot_angle = 30.0
-	light.light_energy = 4.0
+	light.spot_angle = 32.0
+	light.light_energy = 8.0
+	light.shadow_enabled = true
 	light.light_color = Color(1.0, 0.95, 0.75)
 	model.add_child(light)
 	flashlight = light
@@ -212,6 +233,7 @@ func leave_spot(spot: Node3D) -> void:
 func _physics_process(delta: float) -> void:
 	_move(delta)
 	_animate(delta)
+	_footsteps(delta)
 
 
 func _move(delta: float) -> void:

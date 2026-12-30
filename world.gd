@@ -22,6 +22,8 @@ const AREAS: Array = [
 
 var grid := AStarGrid2D.new()
 var _materials: Dictionary = {}
+var lamps: Array = []
+var environment: Environment
 
 
 func build() -> void:
@@ -48,6 +50,7 @@ func build() -> void:
 		lamp.light_energy = 0.75
 		lamp.light_color = Color(1.0, 0.82, 0.55)
 		add_child(lamp)
+		lamps.append(lamp)
 
 
 func _is_floor(x: int, z: int) -> bool:

@@ -4,7 +4,7 @@ extends CanvasLayer
 const NEAR: float = 9.0
 const CLOSE: float = 5.0
 const BREATH_DISTANCE: float = 3.5
-const RATE: int = 22050
+const SENSE_DISTANCE: float = 5.0
 
 var main
 var edges: Control
@@ -13,6 +13,11 @@ var heart: AudioStreamPlayer
 var sting: AudioStreamPlayer
 var breath: AudioStreamPlayer
 var slap: AudioStreamPlayer
+var beat: AudioStreamPlayer
+var hint: Label
+var _second_beat_in: float = -1.0
+var _hint_left: float = 0.0
+var _dark: bool = false
 var _beat_in: float = 0.0
 var _breath_in: float = 0.0
 var _sting_in: float = 0.0
@@ -26,10 +31,21 @@ func _ready() -> void:
 	edges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	edges.draw.connect(_draw_edges)
 	add_child(edges)
-	heart = _sound(_make_heart())
-	sting = _sound(_make_sting())
-	breath = _sound(_make_breath())
-	slap = _sound(_make_slap())
+	# دقة القلب: ضربتان مكتومتان من تسجيل حقيقي
+	heart = _sound("thud", 0.55, 6.0)
+	beat = _sound("thud", 0.48, 2.0)
+	sting = _sound("bell", 0.6, 0.0)
+	breath = _sound("breath", 1.0, 4.0)
+	slap = _sound("slap", 1.0, 4.0)
+
+	hint = Label.new()
+	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	hint.offset_top = 150
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 46)
+	hint.add_theme_color_override("font_color", Color(1.0, 0.8, 0.1))
+	hint.visible = false
+	add_child(hint)
 
 
 func play_slap() -> void:
@@ -43,6 +59,13 @@ func _process(delta: float) -> void:
 	var hunter = main.players.get_node_or_null(str(game.hunter_id))
 	var playing: bool = game.active and not game.over and hunter != null
 	_sting_in -= delta
+	_hint_left -= delta
+	hint.visible = _hint_left > 0.0 and playing
+	_set_darkness(playing and my_id != 0 and my_id == game.hunter_id)
+	if _second_beat_in >= 0.0:
+		_second_beat_in -= delta
+		if _second_beat_in < 0.0:
+			beat.play()
 
 	# الصياد لا يرى الضحية إلا في الضوء أو ملاصقة له
 	for player in main.players.get_children():
@@ -56,7 +79,7 @@ func _process(delta: float) -> void:
 
 	if playing and game.wait_left <= 0.0 and my_id != 0:
 		if my_id == game.hunter_id:
-			_listen_for_breath(delta, hunter)
+			_sense_targets(delta, hunter)
 		elif not game.is_done(my_id):
 			new_danger = _warn(delta, hunter, main.players.get_node_or_null(str(my_id)))
 
@@ -84,23 +107,35 @@ func _warn(delta: float, hunter, me) -> float:
 	if _beat_in <= 0.0:
 		_beat_in = 0.5 if close else 1.0
 		heart.play()
+		_second_beat_in = 0.18
 		Input.vibrate_handheld(70 if close else 35)
 	if lit:
 		return 0.55
 	return 0.3 if close else 0.0
 
 
-# تلميح متقطع بلا اتجاه
-func _listen_for_breath(delta: float, hunter) -> void:
+# تنبيه متقطع بلا اتجاه لمن هو قريب ولا يراه
+func _sense_targets(delta: float, hunter) -> void:
 	_breath_in -= delta
 	if _breath_in > 0.0:
 		return
 	for player in main.players.get_children():
-		if player.hidden_in != null and hunter.position.distance_to(player.position) <= BREATH_DISTANCE:
-			_breath_in = randf_range(4.0, 7.0)
+		var id: int = int(str(player.name))
+		if id == main.game.hunter_id or main.game.is_done(id):
+			continue
+		if hunter.position.distance_to(player.position) > SENSE_DISTANCE:
+			continue
+		if player.hidden_in == null and main.game.sees(hunter, player):
+			continue
+		_breath_in = 3.5
+		_hint_left = 1.8
+		if player.hidden_in != null:
 			breath.play()
-			main.game._say("تسمع نَفَساً قريباً...", 1.5)
-			return
+			hint.text = "تسمع نَفَساً قريباً..."
+		else:
+			hint.text = "هناك هدف قريب!"
+		Input.vibrate_handheld(60)
+		return
 
 
 func _draw_edges() -> void:
@@ -112,65 +147,22 @@ func _draw_edges() -> void:
 		edges.draw_rect(Rect2(Vector2(inset, inset), edges.size - Vector2(inset, inset) * 2.0), color, false, 12.0)
 
 
-# ---------- أصوات مصنوعة بالكود ----------
+# ---------- أصوات مسجلة (CC0) ----------
 
-func _sound(stream: AudioStreamWAV) -> AudioStreamPlayer:
+func _sound(file: String, pitch: float = 1.0, volume: float = 0.0) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
-	player.stream = stream
+	player.stream = load("res://sounds/" + file + ".ogg")
+	player.pitch_scale = pitch
+	player.volume_db = volume
 	add_child(player)
 	return player
 
 
-func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
-	var data := PackedByteArray()
-	data.resize(samples.size() * 2)
-	for i in samples.size():
-		data.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32000.0))
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
-	stream.data = data
-	return stream
-
-
-func _make_heart() -> AudioStreamWAV:
-	var samples := PackedFloat32Array()
-	samples.resize(int(RATE * 0.4))
-	for i in samples.size():
-		var t: float = float(i) / RATE
-		var value: float = sin(TAU * 70.0 * t) * exp(-t * 25.0)
-		if t > 0.18:
-			value += sin(TAU * 60.0 * (t - 0.18)) * exp(-(t - 0.18) * 25.0) * 0.7
-		samples[i] = value
-	return _wav(samples)
-
-
-func _make_sting() -> AudioStreamWAV:
-	var samples := PackedFloat32Array()
-	samples.resize(int(RATE * 0.5))
-	var phase: float = 0.0
-	for i in samples.size():
-		var t: float = float(i) / RATE
-		phase += (400.0 + 1000.0 * t) / RATE
-		samples[i] = (fmod(phase, 1.0) * 2.0 - 1.0) * 0.4 * (1.0 - t * 2.0)
-	return _wav(samples)
-
-
-func _make_breath() -> AudioStreamWAV:
-	var samples := PackedFloat32Array()
-	samples.resize(int(RATE * 1.4))
-	var smooth: float = 0.0
-	for i in samples.size():
-		var t: float = float(i) / RATE
-		smooth = lerpf(smooth, randf_range(-1.0, 1.0), 0.12)
-		samples[i] = smooth * absf(sin(PI * t / 0.7)) * 0.9
-	return _wav(samples)
-
-
-func _make_slap() -> AudioStreamWAV:
-	var samples := PackedFloat32Array()
-	samples.resize(int(RATE * 0.15))
-	for i in samples.size():
-		var t: float = float(i) / RATE
-		samples[i] = randf_range(-1.0, 1.0) * exp(-t * 35.0)
-	return _wav(samples)
+# في الظلام لا يبقى للصياد إلا مصباحه
+func _set_darkness(dark: bool) -> void:
+	if dark == _dark:
+		return
+	_dark = dark
+	main.world.environment.ambient_light_energy = 0.05 if dark else 0.45
+	for lamp in main.world.lamps:
+		lamp.light_energy = 0.08 if dark else 0.75
