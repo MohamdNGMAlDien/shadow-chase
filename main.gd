@@ -8,6 +8,7 @@ const TouchScript = preload("res://touch.gd")
 const WorldScript = preload("res://world.gd")
 const SpotScript = preload("res://hiding_spot.gd")
 const PeekScript = preload("res://peek.gd")
+const Profile = preload("res://profile.gd")
 const SensesScript = preload("res://senses.gd")
 const RoundScript = preload("res://round.gd")
 const BOT_ID: int = 2
@@ -18,6 +19,10 @@ var peek: Control
 var world: Node3D
 var game: Node
 var senses: CanvasLayer
+var profile_box: VBoxContainer
+var profile_label: Label
+var name_input: LineEdit
+var results: Label
 var blindfold: ColorRect
 var exit_button: Button
 var start_button: Button
@@ -131,10 +136,56 @@ func _build_ui() -> void:
 	_button("تجربة: أنت الضحية").pressed.connect(_solo.bind(false))
 	_button("تجربة: أنت الصياد").pressed.connect(_solo.bind(true))
 
+	_build_profile(layer)
+
+	results = Label.new()
+	results.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	results.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	results.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	results.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	results.add_theme_font_size_override("font_size", 40)
+	results.add_theme_color_override("font_outline_color", Color.BLACK)
+	results.add_theme_constant_override("outline_size", 14)
+	results.visible = false
+	layer.add_child(results)
+
 	exit_button = _corner_button(layer, "خروج")
 	exit_button.pressed.connect(_leave_game)
 	start_button = _corner_button(layer, "ابدأ المطاردة")
 	start_button.pressed.connect(_start_chase)
+
+
+# الملف الشخصي في واجهة البداية
+func _build_profile(layer: CanvasLayer) -> void:
+	var data: Dictionary = Profile.load_data()
+	profile_box = VBoxContainer.new()
+	profile_box.position = Vector2(30, 40)
+	profile_box.custom_minimum_size = Vector2(320, 0)
+	layer.add_child(profile_box)
+
+	name_input = LineEdit.new()
+	name_input.text = data["name"]
+	name_input.max_length = 16
+	name_input.custom_minimum_size = Vector2(0, 70)
+	name_input.add_theme_font_size_override("font_size", 32)
+	name_input.text_changed.connect(_save_name)
+	profile_box.add_child(name_input)
+
+	profile_label = Label.new()
+	profile_label.add_theme_font_size_override("font_size", 28)
+	profile_label.text = "النقاط: %d\nالعملات: %d\nالجولات: %d\nمرات النجاة: %d\nمرات القبض: %d\nالقطط الذهبية: %d" % [data["points"], data["coins"], data["rounds"], data["escapes"], data["catches"], data["golden"]]
+	profile_box.add_child(profile_label)
+
+
+func _save_name(text: String) -> void:
+	var data: Dictionary = Profile.load_data()
+	data["name"] = text
+	Profile.save_data(data)
+
+
+func show_results(text: String) -> void:
+	results.text = text
+	results.visible = true
 
 
 func _corner_button(layer: CanvasLayer, text: String) -> Button:
@@ -171,6 +222,9 @@ func _start_chase() -> void:
 
 
 func _leave_game() -> void:
+	# من قُبض عليه وخرج مبكراً يأخذ نقاطه
+	if game.active and game.is_done(multiplayer.get_unique_id()):
+		game.award()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	get_tree().reload_current_scene()
 
@@ -233,6 +287,7 @@ func _on_server_left() -> void:
 
 func _start_game() -> void:
 	menu.visible = false
+	profile_box.visible = false
 	touch.visible = true
 	_spawn(multiplayer.get_unique_id())
 

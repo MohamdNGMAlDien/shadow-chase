@@ -1,7 +1,13 @@
 extends Node
 # منطق الجولة: المضيف هو الحكم. ويشمل الخصم الآلي للتجربة الفردية
 
-const ROUND_SECONDS: float = 180.0
+const ROUND_SECONDS: float = 180.0       # لاعبان أو ثلاثة
+const BIG_ROUND_SECONDS: float = 240.0   # أربعة فأكثر
+const FINAL_SECONDS: float = 30.0
+const ITEM_COUNT: int = 6
+const GOLDEN_CHANCE: float = 0.25
+const ITEM_POINTS: Array = [Vector3(7, 0, 18.5), Vector3(10.5, 0, 21), Vector3(19, 0, 23), Vector3(24, 0, 21.5), Vector3(6, 0, 9), Vector3(10.5, 0, 12.5), Vector3(21, 0, 14), Vector3(20, 0, 10), Vector3(14.5, 0, 12), Vector3(20, 0, 5.5), Vector3(14.5, 0, 18)]
+const Profile = preload("res://profile.gd")
 const KEY_DELAY: float = 15.0       # بعد انطلاق الصياد
 const WINDOW: float = 1.2           # مهلة زر «تم كشفك!»
 const TOLERANCE: float = 0.15       # سماحية تأخر الشبكة
@@ -50,6 +56,18 @@ var bot_has_goal: bool = false
 var bot_last_seen: Vector3 = Vector3.ZERO
 var bot_chasing: bool = false
 
+# النقاط
+var round_length: float = ROUND_SECONDS
+var items: Array = []               # مجسمات الأغراض، و null بعد التقاطها
+var golden_index: int = -1
+var items_spawned: bool = false
+var final_phase: bool = false
+var my_items: int = 0
+var my_golden: int = 0
+var my_dodges: int = 0
+var catches: int = 0
+var awarded: bool = false
+
 
 func _player(id: int):
 	return main.players.get_node_or_null(str(id))
@@ -74,7 +92,8 @@ func start_round(hunter: int, delay: float) -> void:
 	over = false
 	hunter_id = hunter
 	wait_left = delay
-	time_left = ROUND_SECONDS
+	round_length = BIG_ROUND_SECONDS if main.players.get_child_count() > 3 else ROUND_SECONDS
+	time_left = round_length
 	for player in main.players.get_children():
 		var id: int = int(str(player.name))
 		player.reset_to(Vector3(14.5 + (id % 3 - 1) * 0.9, 0.1, 23.0))
@@ -95,9 +114,11 @@ func _process(delta: float) -> void:
 		else:
 			time_left -= delta
 			main.blindfold.visible = false
+			if time_left <= FINAL_SECONDS and not final_phase:
+				_start_final()
 		if multiplayer.is_server():
 			_host_update(delta)
-	for key in keys:
+	for key in keys + items:
 		if key != null:
 			key.rotate_y(delta * 2.0)
 	_update_status()
@@ -136,7 +157,7 @@ func _host_update(delta: float) -> void:
 			pending_victim = 0
 			_caught.rpc(victim)
 	elif time_left <= 0.0:
-		_finish.rpc("انتهى الوقت: نجت الضحية!")
+		_finish.rpc("انتهى الوقت! " + _result_text())
 	if not over:
 		_update_goals()
 	if not over:
@@ -318,6 +339,8 @@ func _catch_started(victim: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _dodged(victim: int) -> void:
 	dodge_left = 0.0
+	if victim == _local_id():
+		my_dodges += 1
 	var player = _player(victim)
 	if player != null:
 		player.unfreeze()
@@ -334,6 +357,8 @@ func _dodged(victim: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _caught(victim: int) -> void:
 	dodge_left = 0.0
+	if not caught.has(victim):
+		catches += 1
 	caught[victim] = true
 	var player = _player(victim)
 	if player != null:
@@ -352,6 +377,7 @@ func _finish(text: String) -> void:
 	dodge_left = 0.0
 	main.blindfold.visible = false
 	main.exit_button.visible = true
+	award()
 
 
 # ---------- المفاتيح والمناطق الآمنة ----------
@@ -367,8 +393,14 @@ func _victims() -> Array:
 
 # المضيف: توزيع المفاتيح ثم مراقبة التقاطها والوصول للمناطق
 func _update_goals() -> void:
+	if wait_left <= 0.0 and not items_spawned:
+		items_spawned = true
+		var spots: Array = ITEM_POINTS.duplicate()
+		spots.shuffle()
+		var golden: int = randi() % ITEM_COUNT if randf() < GOLDEN_CHANCE else -1
+		_spawn_items.rpc(spots.slice(0, ITEM_COUNT), golden)
 	if not keys_spawned:
-		if wait_left > 0.0 or time_left > ROUND_SECONDS - KEY_DELAY:
+		if wait_left > 0.0 or time_left > round_length - KEY_DELAY:
 			return
 		keys_spawned = true
 		var key_points: Array = KEY_POINTS.duplicate()
@@ -384,6 +416,14 @@ func _update_goals() -> void:
 		var player = _player(id)
 		if is_done(id) or player.hidden_in != null or id == pending_victim:
 			continue
+		for i in items.size():
+			if items[i] != null and _flat_distance(player.position, items[i].position) < PICK_DISTANCE:
+				_item_taken.rpc(i, id)
+		# في النهاية تظهر المنطقة حتى لمن لم يجد المفتاح
+		if final_phase and not key_holders.has(id):
+			key_holders[id] = true
+			if id != bot_id:
+				_show_zone.rpc_id(id, zones.get(id, ZONE_POINTS[0]))
 		if not key_holders.has(id):
 			for i in keys.size():
 				if keys[i] != null and _flat_distance(player.position, keys[i].position) < PICK_DISTANCE:
@@ -400,16 +440,123 @@ func _check_end() -> void:
 	for id in victims:
 		if not is_done(id):
 			return
+	_finish.rpc(_result_text())
+
+
+func _result_text() -> String:
+	var victims: Array = _victims()
 	var survivors: int = 0
 	for id in victims:
 		if safe.has(id):
 			survivors += 1
 	if survivors == 0:
-		_finish.rpc("فاز الصياد!")
-	elif survivors == victims.size():
-		_finish.rpc("نجت الضحية!")
+		return "فاز الصياد!"
+	if survivors == victims.size():
+		return "نجت الضحية!"
+	return "انتهت الجولة: نجا " + str(survivors) + " من " + str(victims.size())
+
+
+# آخر 30 ثانية: إنذار وإضاءة حمراء
+func _start_final() -> void:
+	final_phase = true
+	for lamp in main.world.lamps:
+		lamp.light_color = Color(1.0, 0.1, 0.1)
+	main.senses.sting.play()
+	_say("آخر 30 ثانية!", 2.5)
+
+
+@rpc("authority", "call_local", "reliable")
+func _spawn_items(points: Array, golden: int) -> void:
+	golden_index = golden
+	for i in points.size():
+		var item := Node3D.new()
+		item.position = points[i]
+		if i == golden:
+			# تمثال القط الذهبي
+			var gold := _glow(Color(1.0, 0.75, 0.0))
+			_part(item, SphereMesh.new(), Vector3(0.3, 0.36, 0.3), Vector3(0, 0.45, 0), gold)
+			_part(item, SphereMesh.new(), Vector3(0.24, 0.22, 0.22), Vector3(0, 0.72, 0), gold)
+			for x in [-0.08, 0.08]:
+				var ear := PrismMesh.new()
+				ear.size = Vector3(0.09, 0.12, 0.05)
+				_part(item, ear, Vector3.ONE, Vector3(x, 0.87, 0), gold)
+		else:
+			var gem := _glow(Color(0.3, 0.85, 1.0))
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(0.18, 0.18, 0.18)
+			var node := _part(item, mesh, Vector3.ONE, Vector3(0, 0.6, 0), gem)
+			node.rotation = Vector3(PI / 4.0, 0, PI / 4.0)
+		main.add_child(item)
+		items.append(item)
+
+
+# الكرة الافتراضية قطرها متر، فيكون المقياس هو الحجم المطلوب
+func _part(parent: Node3D, mesh: PrimitiveMesh, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	mesh.material = material
+	node.mesh = mesh
+	node.scale = size
+	node.position = pos
+	parent.add_child(node)
+	return node
+
+
+@rpc("authority", "call_local", "reliable")
+func _item_taken(index: int, victim: int) -> void:
+	if items[index] == null:
+		return
+	items[index].queue_free()
+	items[index] = null
+	if victim == _local_id():
+		main.senses.pickup.play()
+		if index == golden_index:
+			my_golden += 1
+			_say("وجدت القط الذهبي! 🐈", 2.5)
+		else:
+			my_items += 1
+			_say("+1 غرض", 1.2)
+
+
+# ---------- النقاط والمكافآت ----------
+
+func award() -> void:
+	var id: int = _local_id()
+	if awarded or not active or _player(id) == null:
+		return
+	awarded = true
+	var data: Dictionary = Profile.load_data()
+	var lines: Array = []
+	var total: int = 0
+	if id == hunter_id:
+		total = catches * 25
+		lines.append("القبض: " + str(catches) + " × 25")
+		if catches > 0 and safe.is_empty():
+			total += 20
+			lines.append("لم ينجُ أحد: +20")
+		data["catches"] += catches
 	else:
-		_finish.rpc("انتهت الجولة: نجا " + str(survivors) + " من " + str(victims.size()))
+		var escaped_safely: bool = safe.has(id)
+		var loot: int = my_items * 10 + my_golden * 20
+		if escaped_safely:
+			total += 30
+			lines.append("الوصول للأمان: +30")
+			data["escapes"] += 1
+		else:
+			loot = loot / 2
+		if loot > 0:
+			lines.append("الأغراض: +" + str(loot) + ("" if escaped_safely else " (النصف)"))
+		total += loot + my_dodges * 5
+		if my_dodges > 0:
+			lines.append("الإفلات: +" + str(my_dodges * 5))
+		data["golden"] += my_golden
+	var coins: int = total / 10
+	data["points"] += total
+	data["coins"] += coins
+	data["rounds"] += 1
+	Profile.save_data(data)
+	lines.append("")
+	lines.append("مجموع الجولة: " + str(total) + " نقطة، " + str(coins) + " عملة")
+	main.show_results("\n".join(lines))
 
 
 func _glow(color: Color) -> StandardMaterial3D:

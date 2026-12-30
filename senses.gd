@@ -14,6 +14,7 @@ var sting: AudioStreamPlayer
 var breath: AudioStreamPlayer
 var slap: AudioStreamPlayer
 var beat: AudioStreamPlayer
+var pickup: AudioStreamPlayer
 var hint: Label
 var _second_beat_in: float = -1.0
 var _hint_left: float = 0.0
@@ -35,6 +36,7 @@ func _ready() -> void:
 	heart = _sound("thud", 0.42, -7.0)
 	beat = _sound("thud", 0.38, -11.0)
 	_muffle([heart, beat])
+	pickup = _sound("bell", 2.2, -8.0)
 	sting = _sound("bell", 0.6, 0.0)
 	breath = _sound("breath", 1.0, 4.0)
 	slap = _sound("slap", 1.0, 4.0)
