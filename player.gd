@@ -187,14 +187,16 @@ func make_hunter() -> void:
 	is_hunter = true
 	_set_character("Barbarian")
 	var light := SpotLight3D.new()
-	light.position = Vector3(0, 1.2, -0.45)
-	light.spot_range = 7.5
-	light.spot_angle = 32.0
-	light.light_energy = 8.0
+	light.position = Vector3(0, 1.45, -0.4)
+	light.spot_range = 11.0
+	light.spot_angle = 36.0
+	light.light_energy = 14.0
 	light.shadow_enabled = true
 	light.light_color = Color(1.0, 0.95, 0.75)
 	model.add_child(light)
 	flashlight = light
+	for mesh in character.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func set_caught() -> void:
@@ -224,9 +226,14 @@ func leave_spot(spot: Node3D) -> void:
 	hidden_in = null
 	position = spot.entry_point
 	target_position = position
+	var away: Vector3 = spot.entry_point - spot.position
+	var yaw: float = atan2(-away.x, -away.z)
+	model.rotation.y = yaw
+	target_yaw = yaw
 	model.visible = true
 	body_shape.set_deferred("disabled", false)
 	if is_local():
+		pivot.rotation.y = yaw
 		follow_camera.make_current()
 
 
@@ -283,7 +290,7 @@ func _move(delta: float) -> void:
 		# الصياد يواجه اتجاه الكاميرا، فيتبعها الكشاف
 		if not is_caught:
 			model.rotation.y = lerp_angle(model.rotation.y, pivot.rotation.y, minf(14.0 * delta, 1.0))
-		pitch = pivot.rotation.x + 0.15
+		pitch = clampf(pivot.rotation.x + 0.25, -0.3, 0.3)
 		if flashlight != null:
 			flashlight.rotation.x = pitch
 	elif direction.length() > 0.05:
