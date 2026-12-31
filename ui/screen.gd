@@ -10,14 +10,17 @@ const TouchScript = preload("res://ui/touch.gd")
 const PeekScript = preload("res://ui/peek.gd")
 const MapScript = preload("res://ui/minimap.gd")
 const MainMenu = preload("res://ui/main_menu.gd")
+const StatusPill = preload("res://ui/status_pill.gd")
+const ResultsPanel = preload("res://ui/results_panel.gd")
+const Style = preload("res://ui/style.gd")
 
 var main
 var peek: Control
 var blindfold: ColorRect
 var touch: Control
-var status: Label
-var menu: VBoxContainer
-var results: Label
+var status: PanelContainer
+var menu: Control
+var results: ColorRect
 var exit_button: Button
 var rematch_button: Button
 var start_button: Button
@@ -41,31 +44,15 @@ func _ready() -> void:
 	touch.visible = false
 	_full(touch)
 
-	status = Label.new()
-	status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	status.offset_top = 20
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status.add_theme_font_size_override("font_size", 28)
+	menu = MainMenu.new()
+	add_child(menu)
+
+	status = StatusPill.new()
 	add_child(status)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	menu = MainMenu.new()
-	center.add_child(menu)
-	menu.build_profile(self)
-
-	results = Label.new()
-	results.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	results.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	results.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	results = ResultsPanel.new()
+	_full(results)
 	results.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	results.offset_bottom = -140
-	results.add_theme_color_override("font_outline_color", Color.BLACK)
-	results.add_theme_constant_override("outline_size", 14)
-	results.visible = false
-	add_child(results)
 
 	exit_button = _corner_button(Texts.EXIT)
 	exit_button.pressed.connect(func() -> void: exit_pressed.emit())
@@ -75,9 +62,9 @@ func _ready() -> void:
 	rematch_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	rematch_button.offset_left = -280
 	rematch_button.offset_right = 280
-	rematch_button.offset_top = -130
-	rematch_button.offset_bottom = -40
-	rematch_button.add_theme_font_size_override("font_size", 34)
+	rematch_button.offset_top = -116
+	rematch_button.offset_bottom = -30
+	Style.button(rematch_button, "primary", 32)
 	rematch_button.visible = false
 	rematch_button.pressed.connect(func() -> void: rematch_pressed.emit())
 	add_child(rematch_button)
@@ -93,11 +80,26 @@ func new_round(can_exit: bool) -> void:
 	exit_button.visible = can_exit
 
 
-# خط أصغر كلما طالت لوحة اللاعبين
-func show_results(text: String, player_total: int) -> void:
-	results.add_theme_font_size_override("font_size", 32 if player_total <= 4 else 25)
-	results.text = text
-	results.visible = true
+# الشريط في الأعلى أثناء اللعب، وفي الأسفل على القائمة
+func _process(_delta: float) -> void:
+	status.size = status.get_combined_minimum_size()
+	var y: float = 16.0
+	if menu.visible:
+		y = main.get_viewport().get_visible_rect().size.y - status.size.y - 12.0
+	status.position = Vector2((main.get_viewport().get_visible_rect().size.x - status.size.x) / 2.0, y)
+	# مع النتائج يصير زر الخروج في الأسفل
+	var view: Vector2 = main.get_viewport().get_visible_rect().size
+	if results.visible:
+		var beside: float = 540.0 if rematch_button.visible else 140.0
+		exit_button.position = Vector2(view.x / 2.0 - beside, view.y - 116.0)
+		exit_button.size = Vector2(240, 86)
+	else:
+		exit_button.position = Vector2(24, 100)
+		exit_button.size = Vector2(200, 72)
+
+
+func show_results(data: Dictionary) -> void:
+	results.present(data)
 
 
 func _full(control: Control) -> void:
@@ -109,9 +111,9 @@ func _full(control: Control) -> void:
 func _corner_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.position = Vector2(30, 90)
-	button.custom_minimum_size = Vector2(260, 80)
-	button.add_theme_font_size_override("font_size", 32)
+	button.position = Vector2(24, 100)
+	button.custom_minimum_size = Vector2(200, 72)
+	Style.button(button, "card", 28)
 	button.visible = false
 	add_child(button)
 	return button

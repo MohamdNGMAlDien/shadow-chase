@@ -4,6 +4,7 @@ extends Node
 
 const Texts = preload("res://config/texts.gd")
 const Transport = preload("res://net/transport.gd")
+const Style = preload("res://ui/style.gd")
 const PORT: int = 7778
 const TAG: String = "SHADOWCHASE1"
 const EVERY: float = 1.0
@@ -22,10 +23,8 @@ var _send_in: float = 0.0
 
 func build(layer: CanvasLayer) -> void:
 	panel = VBoxContainer.new()
-	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -360
-	panel.offset_right = -20
-	panel.offset_top = 160
+	panel.position = Vector2(40, 290)
+	panel.custom_minimum_size = Vector2(340, 0)
 	panel.add_theme_constant_override("separation", 12)
 	layer.add_child(panel)
 
@@ -35,8 +34,8 @@ func build(layer: CanvasLayer) -> void:
 	panel.add_child(_info)
 	for i in MAX_SHOWN:
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(0, 100)
-		button.add_theme_font_size_override("font_size", 28)
+		button.custom_minimum_size = Vector2(0, 84)
+		Style.button(button, "outline", 24)
 		button.visible = false
 		button.pressed.connect(_pick.bind(button))
 		panel.add_child(button)

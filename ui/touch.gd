@@ -3,6 +3,7 @@ extends Control
 
 const Texts = preload("res://config/texts.gd")
 const Actions = preload("res://game/actions.gd")
+const Style = preload("res://ui/style.gd")
 const RADIUS: float = 110.0
 const ACTION_RADIUS: float = 95.0
 
@@ -103,17 +104,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
+	var font: Font = Style.font(true)
 	if _crouch != "":
 		var spot: Vector2 = _crouch_center()
-		draw_circle(spot, CROUCH_RADIUS, Color(0.2, 0.45, 0.85, 0.8))
-		draw_string(get_theme_default_font(), spot + Vector2(-CROUCH_RADIUS, 12), _crouch, HORIZONTAL_ALIGNMENT_CENTER, CROUCH_RADIUS * 2.0, 34)
+		draw_circle(spot, CROUCH_RADIUS, Color(Style.PANEL, 0.92))
+		draw_arc(spot, CROUCH_RADIUS - 2.0, 0.0, TAU, 48, Style.RING, 4.0, true)
+		draw_string(font, spot + Vector2(-CROUCH_RADIUS, 11), _crouch, HORIZONTAL_ALIGNMENT_CENTER, CROUCH_RADIUS * 2.0, 30, Style.TEXT)
 	if _action != "":
 		var center: Vector2 = _action_center()
 		var radius: float = _action_radius()
-		var color := Color(0.9, 0.15, 0.1, 0.9) if _action == Actions.DODGE else Color(0.9, 0.6, 0.15, 0.85)
-		draw_circle(center, radius, color)
-		var font: Font = get_theme_default_font()
-		draw_string(font, center + Vector2(-radius, 14), Texts.ACTIONS[_action], HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, 40)
-	if _move_finger != -1:
-		draw_circle(_origin, RADIUS, Color(1, 1, 1, 0.12))
-		draw_circle(_knob, 45.0, Color(1, 1, 1, 0.45))
+		var dodging: bool = _action == Actions.DODGE
+		draw_circle(center, radius, Style.DANGER if dodging else Style.LAMP)
+		draw_arc(center, radius - 3.0, 0.0, TAU, 64, Style.LAMP_LIGHT, 6.0, true)
+		draw_string(font, center + Vector2(-radius, 13), Texts.ACTIONS[_action], HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, 38, Style.TEXT if dodging else Style.NIGHT)
+	# حلقة العصا: ثابتة دليلاً، وتنتقل إلى موضع الإصبع
+	var base: Vector2 = _origin if _move_finger != -1 else Vector2(175, size.y - 165)
+	var knob: Vector2 = _knob if _move_finger != -1 else base
+	draw_arc(base, RADIUS - 5.0, 0.0, TAU, 64, Color(Style.RING, 0.8), 3.0, true)
+	draw_circle(knob, 45.0, Color(Style.MUTED, 0.55 if _move_finger != -1 else 0.3))

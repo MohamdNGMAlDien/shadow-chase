@@ -1,4 +1,4 @@
-extends VBoxContainer
+extends Control
 # القائمة الرئيسية وملف اللاعب. ترسل إشارات، وmain.gd ينفذ
 
 signal host_requested
@@ -8,46 +8,107 @@ signal solo_requested(as_hunter: bool)
 const Balance = preload("res://config/balance.gd")
 const Texts = preload("res://config/texts.gd")
 const Profile = preload("res://data/profile.gd")
+const Style = preload("res://ui/style.gd")
+const Background = preload("res://ui/night_background.gd")
 
 var victim_count: int = Balance.DEFAULT_BOT_VICTIMS    # للتجربة الفردية
 var round_choice: int = 0
 var ip_input: LineEdit
 var host_button: Button
 var join_button: Button
-var profile_box: VBoxContainer
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(520, 0)
-	add_theme_constant_override("separation", 14)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var background: Control = Background.new()
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+	_build_actions()
+	_build_profile()
 
-	host_button = _button(Texts.HOST)
+
+func _build_actions() -> void:
+	var column := VBoxContainer.new()
+	column.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	column.offset_left = -520
+	column.offset_right = -60
+	column.offset_top = 24
+	column.add_theme_constant_override("separation", 12)
+	add_child(column)
+
+	var title := VBoxContainer.new()
+	title.add_theme_constant_override("separation", 0)
+	title.add_child(Style.label(Texts.TITLE, 62, Style.LAMP, true))
+	title.add_child(Style.label(Texts.SUBTITLE, 22, Style.MUTED))
+	column.add_child(title)
+
+	host_button = _button(column, Texts.HOST, "primary", 34, 86)
 	host_button.pressed.connect(func() -> void: host_requested.emit())
 
+	var join_row := HBoxContainer.new()
+	join_row.add_theme_constant_override("separation", 12)
+	column.add_child(join_row)
+	join_button = _button(join_row, Texts.JOIN, "outline", 28, 76)
+	join_button.custom_minimum_size.x = 170
+	join_button.pressed.connect(func() -> void: join_requested.emit())
 	ip_input = LineEdit.new()
 	ip_input.placeholder_text = Texts.IP_HINT
-	ip_input.custom_minimum_size = Vector2(0, 80)
-	ip_input.add_theme_font_size_override("font_size", 32)
-	add_child(ip_input)
+	ip_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Style.input(ip_input, 22)
+	join_row.add_child(ip_input)
 
-	join_button = _button(Texts.JOIN)
-	join_button.pressed.connect(func() -> void: join_requested.emit())
-
-	var options := HBoxContainer.new()
-	add_child(options)
-	var victims_button := _option_button(options)
-	victims_button.text = Texts.BOT_VICTIMS % victim_count
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	column.add_child(grid)
+	_button(grid, Texts.SOLO_VICTIM, "card", 26, 92).pressed.connect(func() -> void: solo_requested.emit(false))
+	_button(grid, Texts.SOLO_HUNTER, "card", 26, 92).pressed.connect(func() -> void: solo_requested.emit(true))
+	var victims_button := _button(grid, Texts.BOT_VICTIMS % victim_count, "soft", 24, 66)
 	victims_button.pressed.connect(func() -> void:
 		victim_count = victim_count % Balance.MAX_VICTIMS + 1
 		victims_button.text = Texts.BOT_VICTIMS % victim_count)
-	var rounds_button := _option_button(options)
-	rounds_button.text = _rounds_text()
+	var rounds_button := _button(grid, _rounds_text(), "soft", 24, 66)
 	rounds_button.pressed.connect(func() -> void:
 		round_choice = (round_choice + 1) % Balance.ROUND_CHOICES.size()
 		rounds_button.text = _rounds_text())
 
-	_button(Texts.SOLO_VICTIM).pressed.connect(func() -> void: solo_requested.emit(false))
-	_button(Texts.SOLO_HUNTER).pressed.connect(func() -> void: solo_requested.emit(true))
+
+func _build_profile() -> void:
+	var data: Dictionary = Profile.load_data()
+	var card := PanelContainer.new()
+	card.position = Vector2(40, 24)
+	card.custom_minimum_size = Vector2(340, 0)
+	card.add_theme_stylebox_override("panel", Style.box(Style.PANEL, 22, Style.BORDER, 2, 14))
+	add_child(card)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	card.add_child(content)
+
+	var name_input := LineEdit.new()
+	name_input.text = data["name"]
+	name_input.max_length = 16
+	name_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Style.input(name_input, 28)
+	name_input.text_changed.connect(_save_name)
+	content.add_child(name_input)
+	content.add_child(Style.label(Texts.WALLET % [data["coins"], data["points"], data["golden"]], 19, Style.LAMP))
+
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 8)
+	content.add_child(stats)
+	for entry in [[data["catches"], Texts.STAT_CATCHES, Style.DANGER], [data["escapes"], Texts.STAT_ESCAPES, Style.SAFE], [data["rounds"], Texts.STAT_ROUNDS, Style.TEXT]]:
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.add_theme_stylebox_override("panel", Style.box(Style.NIGHT, 12, Color.TRANSPARENT, 0, 4))
+		stats.add_child(tile)
+		var lines := VBoxContainer.new()
+		lines.add_theme_constant_override("separation", 0)
+		tile.add_child(lines)
+		lines.add_child(Style.label(str(entry[0]), 26, entry[2], true))
+		lines.add_child(Style.label(entry[1], 17, Style.MUTED))
 
 
 # 0 يعني أن يأخذ كل لاعب دور الصياد مرة
@@ -62,28 +123,6 @@ func set_busy(busy: bool) -> void:
 
 func close() -> void:
 	visible = false
-	profile_box.visible = false
-
-
-func build_profile(layer: CanvasLayer) -> void:
-	var data: Dictionary = Profile.load_data()
-	profile_box = VBoxContainer.new()
-	profile_box.position = Vector2(30, 96)
-	profile_box.custom_minimum_size = Vector2(320, 0)
-	layer.add_child(profile_box)
-
-	var name_input := LineEdit.new()
-	name_input.text = data["name"]
-	name_input.max_length = 16
-	name_input.custom_minimum_size = Vector2(0, 70)
-	name_input.add_theme_font_size_override("font_size", 32)
-	name_input.text_changed.connect(_save_name)
-	profile_box.add_child(name_input)
-
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", 28)
-	label.text = Texts.PROFILE % [data["points"], data["coins"], data["rounds"], data["escapes"], data["catches"], data["golden"]]
-	profile_box.add_child(label)
 
 
 func _save_name(text: String) -> void:
@@ -97,19 +136,11 @@ func _rounds_text() -> String:
 	return Texts.ROUNDS % (Texts.ALL_ROUNDS if rounds == 0 else str(rounds))
 
 
-func _button(text: String) -> Button:
+func _button(parent: Control, text: String, kind: String, font_size: int, height: int) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(0, 90)
-	button.add_theme_font_size_override("font_size", 36)
-	add_child(button)
-	return button
-
-
-func _option_button(row: HBoxContainer) -> Button:
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(0, 80)
+	button.custom_minimum_size = Vector2(0, height)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 28)
-	row.add_child(button)
+	Style.button(button, kind, font_size)
+	parent.add_child(button)
 	return button

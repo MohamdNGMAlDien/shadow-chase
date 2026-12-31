@@ -183,23 +183,27 @@ func _process(delta: float) -> void:
 
 
 func _update_status() -> void:
-	var text: String = ""
-	if over or message_left > 0.0:
-		text = message
+	var pill = main.screen.status
+	if over:
+		pill.show_message("")       # النتيجة في لوحة النتائج
+		return
+	var id: int = _local_id()
+	var note: String = ""
+	if message_left > 0.0:
+		note = message
 	elif wait_left > 0.0:
-		text = (Texts.HUNTER_WAITS if _local_id() == hunter_id else Texts.HIDE_NOW) % ceili(wait_left)
+		note = (Texts.HUNTER_WAITS if id == hunter_id else Texts.HIDE_NOW) % ceili(wait_left)
+	elif safe.has(id):
+		note = Texts.YOU_ARE_SAFE
+	elif my_zone != null:
+		note = Texts.GO_TO_LIGHT
+	elif keys.size() > 0 and id != hunter_id:
+		note = Texts.TAKE_KEY
 	else:
-		text = Texts.TIME_LEFT % [ceili(time_left), maxi(victim_total - caught.size(), 0), victim_total]
-		var id: int = _local_id()
-		if safe.has(id):
-			text += "  |  " + Texts.YOU_ARE_SAFE
-		elif my_zone != null:
-			text += "  |  " + Texts.GO_TO_LIGHT
-		elif keys.size() > 0 and id != hunter_id:
-			text += "  |  " + Texts.TAKE_KEY
-		if main.spectator.label() != "":
-			text += "\n" + main.spectator.label()
-	main.screen.status.text = text
+		note = Texts.LEFT_OF % [maxi(victim_total - caught.size(), 0), victim_total]
+	if main.spectator.label() != "":
+		note += "\n" + main.spectator.label()
+	pill.show_round(ceili(time_left), maxi(victim_total - caught.size(), 0), victim_total, note)
 
 
 func _host_update(delta: float) -> void:
@@ -677,23 +681,18 @@ func _show_board() -> void:
 	ids.sort_custom(func(a, b): return totals[a] > totals[b])
 
 	var mine: Dictionary = _score(_local_id())
-	var lines: Array = []
+	var rows: Array = []
+	for id in ids:
+		rows.append({"name": main.name_of(id), "score": totals[id], "me": id == _local_id()})
+	var title: String = message
+	var subtitle: String = Texts.ROUND_OF % [hunted.size(), planned]
 	if match_over:
-		lines.append(Texts.MATCH_OVER)
-	else:
-		lines.append(Texts.ROUND_OF % [hunted.size(), planned])
-	lines.append(Texts.YOUR_ROUND % mine["total"])
-	lines.append("  |  ".join(mine["lines"]))
-	lines.append("")
-	for i in ids.size():
-		lines.append(str(i + 1) + ". " + main.name_of(ids[i]) + " — " + str(totals[ids[i]]))
-	if match_over and ids.size() > 1:
-		lines.append("")
-		if totals[ids[0]] == totals[ids[1]]:
-			lines.append(Texts.TIE)
-		else:
-			lines.append(Texts.WINNER % main.name_of(ids[0]))
-	main.screen.show_results("\n".join(lines), ids.size())
+		subtitle = message + "  •  " + Texts.MATCH_OVER
+		if ids.size() > 1:
+			title = Texts.TIE if totals[ids[0]] == totals[ids[1]] else Texts.WINNER % main.name_of(ids[0])
+	var chips: Array = [Texts.YOUR_ROUND % mine["total"]]
+	chips.append_array(mine["lines"])
+	main.screen.show_results({"title": title, "subtitle": subtitle, "chips": chips, "rows": rows})
 	main.screen.rematch_button.text = Texts.NEW_MATCH if match_over else Texts.NEXT_ROUND
 
 

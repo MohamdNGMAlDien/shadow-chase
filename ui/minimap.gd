@@ -3,7 +3,8 @@ extends Control
 # الضحية: ترى نفسها ومنطقتها الآمنة، وترى الصياد أثناء إنصاته
 # الصياد: يرى نفسه، ويرى من ليس في مخبأ أثناء الإنصات
 
-const MAP_WIDTH: float = 240.0
+const MAP_WIDTH: float = 216.0
+const Style = preload("res://ui/style.gd")
 
 var main
 
@@ -20,11 +21,11 @@ func _draw() -> void:
 	var game = main.game
 	var world = main.world
 	var cell: float = MAP_WIDTH / world.width
-	var origin := Vector2(size.x - MAP_WIDTH - 20.0, 185.0)
-	draw_rect(Rect2(origin, Vector2(world.width, world.depth) * cell), Color(0, 0, 0, 0.55))
+	var origin := Vector2(size.x - MAP_WIDTH - 36.0, 28.0)
+	draw_style_box(Style.box(Color(Style.NIGHT, 0.82), 18, Style.BORDER, 2), Rect2(origin - Vector2(12, 12), Vector2(world.width, world.depth) * cell + Vector2(24, 24)))
 	for area in world.areas:
 		var rect: Rect2i = area[0]
-		draw_rect(Rect2(origin + Vector2(rect.position) * cell, Vector2(rect.size) * cell), Color(0.55, 0.57, 0.65, 0.75))
+		draw_rect(Rect2(origin + Vector2(rect.position) * cell, Vector2(rect.size) * cell), Color(Style.RING, 0.75))
 	var me: int = multiplayer.get_unique_id()
 	var hunting: bool = me == game.hunter_id
 	var listening: bool = game.listen_in >= 0.0 or game.reveal_left > 0.0

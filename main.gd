@@ -32,7 +32,7 @@ var hud: CanvasLayer
 # اختصارات لأجزاء الشاشة
 var touch: Control
 var peek: Control
-var menu: VBoxContainer
+var menu: Control
 
 
 func _ready() -> void:
@@ -132,7 +132,7 @@ func _solo(as_hunter: bool) -> void:
 # في اللعب الجماعي: المضيف هو الصياد الأول
 func _start_chase() -> void:
 	if players.get_child_count() < 2:
-		screen.status.text = Texts.WAIT_PLAYER
+		screen.status.show_message(Texts.WAIT_PLAYER)
 		return
 	screen.start_button.visible = false
 	multiplayer.multiplayer_peer.refuse_new_connections = true
@@ -150,7 +150,7 @@ func _rematch() -> void:
 	for player in players.get_children():
 		ids.append(int(str(player.name)))
 	if ids.size() < 2:
-		screen.status.text = Texts.WAIT_ANOTHER
+		screen.status.show_message(Texts.WAIT_ANOTHER)
 		return
 	ids.sort()
 	var next_hunter: int = ids[(ids.find(game.hunter_id) + 1) % ids.size()]
@@ -180,11 +180,11 @@ func _rematch() -> void:
 func _host() -> void:
 	var peer: MultiplayerPeer = Transport.host()
 	if peer == null:
-		screen.status.text = Texts.HOST_FAILED
+		screen.status.show_message(Texts.HOST_FAILED)
 		return
 	multiplayer.multiplayer_peer = peer
 	var addresses: Array[String] = Transport.local_addresses()
-	screen.status.text = Texts.YOUR_ADDRESS % ("  |  ".join(addresses) if addresses.size() > 0 else Texts.UNKNOWN_ADDRESS)
+	screen.status.show_message(Texts.YOUR_ADDRESS % ("  |  ".join(addresses) if addresses.size() > 0 else Texts.UNKNOWN_ADDRESS))
 	_start_game()
 	screen.start_button.visible = true
 
@@ -192,25 +192,25 @@ func _host() -> void:
 func _join() -> void:
 	var address: String = menu.ip_input.text.strip_edges()
 	if not address.is_valid_ip_address():
-		screen.status.text = Texts.BAD_ADDRESS
+		screen.status.show_message(Texts.BAD_ADDRESS)
 		return
 	var peer: MultiplayerPeer = Transport.join(address)
 	if peer == null:
-		screen.status.text = Texts.JOIN_FAILED
+		screen.status.show_message(Texts.JOIN_FAILED)
 		return
 	multiplayer.multiplayer_peer = peer
-	screen.status.text = Texts.CONNECTING
+	screen.status.show_message(Texts.CONNECTING)
 	menu.set_busy(true)
 
 
 func _on_connected() -> void:
-	screen.status.text = Texts.CONNECTED
+	screen.status.show_message(Texts.CONNECTED)
 	_start_game()
 
 
 func _on_failed() -> void:
 	multiplayer.multiplayer_peer = Transport.offline()
-	screen.status.text = Texts.CONNECTION_FAILED
+	screen.status.show_message(Texts.CONNECTION_FAILED)
 	menu.set_busy(false)
 
 
