@@ -10,6 +10,7 @@ const BRAKING: float = 10.0
 const TURN_RATE: float = 6.0      # سرعة الالتفاف
 const GRAVITY: float = 18.0
 const LOOK_SPEED: float = 0.005
+const Settings = preload("res://settings.gd")
 
 var touch: Control
 var model: Node3D
@@ -310,7 +311,7 @@ func _move(delta: float) -> void:
 	if hidden_in != null:
 		if is_local():
 			# داخل المخبأ: نظرة محدودة يميناً ويساراً فقط
-			var drag: float = touch.take_look().x * LOOK_SPEED
+			var drag: float = touch.take_look().x * LOOK_SPEED * Settings.look_factor()
 			var base: float = hidden_in.base_yaw - hidden_in.turn
 			hidden_in.camera.rotation.y = clampf(hidden_in.camera.rotation.y - drag, base - 0.6, base + 0.6)
 		return
@@ -333,7 +334,7 @@ func _move(delta: float) -> void:
 		return
 	var direction: Vector3 = bot_direction
 	if not is_bot:
-		var look: Vector2 = touch.take_look()
+		var look: Vector2 = touch.take_look() * Settings.look_factor()
 		pivot.rotation.y -= look.x * LOOK_SPEED
 		pivot.rotation.x = clampf(pivot.rotation.x - look.y * LOOK_SPEED, -0.8, 0.2)
 		var input: Vector2 = touch.move

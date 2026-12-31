@@ -1,6 +1,7 @@
 extends Node
 # منطق الجولة: المضيف هو الحكم. ويشمل الخصم الآلي للتجربة الفردية
 
+const Settings = preload("res://settings.gd")
 const ROUND_SECONDS: float = 180.0       # حتى 3 ضحايا
 const BIG_ROUND_SECONDS: float = 240.0   # 4 أو 5
 const HUGE_ROUND_SECONDS: float = 300.0  # من 6 إلى 8
@@ -291,7 +292,7 @@ func _listen_started() -> void:
 	else:
 		_say("الصياد ينصت! اختبئ!", LISTEN_WARNING)
 		main.senses.sting.play()
-		Input.vibrate_handheld(150)
+		Settings.vibrate(150)
 
 
 func _update_listen(delta: float) -> void:

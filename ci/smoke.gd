@@ -43,6 +43,14 @@ func _run() -> void:
 				main.game._finish.rpc("test")
 			await process_frame
 			print("round ok: map ", map, " hunter ", hunter, " caught ", main.game.caught.size(), " safe ", main.game.safe.size(), " keys ", main.game.key_holders.size())
+	# قائمة اللعب وأزرار الإعدادات
+	main.hud.open(true)
+	for button in [main.hud._sensitivity, main.hud._sound, main.hud._vibration]:
+		for i in 3:
+			button.pressed.emit()
+	await process_frame
+	main.hud.open(false)
+	print("menu ok")
 	main._rematch()
 	for i in 120:
 		await physics_frame

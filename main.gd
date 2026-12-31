@@ -14,6 +14,7 @@ const Maps = preload("res://maps.gd")
 const SensesScript = preload("res://senses.gd")
 const SpectateScript = preload("res://spectate.gd")
 const DiscoveryScript = preload("res://discovery.gd")
+const HudScript = preload("res://hud.gd")
 const RoundScript = preload("res://round.gd")
 const FIRST_BOT_ID: int = 2
 const ROUND_CHOICES: Array = [0, 1, 3, 5]   # 0: كل لاعب صياد مرة
@@ -29,6 +30,7 @@ var game: Node
 var senses: CanvasLayer
 var spectator: Node3D
 var discovery: Node
+var hud: CanvasLayer
 var profile_box: VBoxContainer
 var profile_label: Label
 var name_input: LineEdit
@@ -70,6 +72,9 @@ func _ready() -> void:
 	var lobby := CanvasLayer.new()
 	add_child(lobby)
 	discovery.build(lobby)
+	hud = HudScript.new()
+	hud.main = self
+	add_child(hud)
 	multiplayer.peer_connected.connect(_on_peer_joined)
 	multiplayer.peer_disconnected.connect(_despawn)
 	multiplayer.connected_to_server.connect(_on_connected)

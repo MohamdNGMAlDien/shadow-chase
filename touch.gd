@@ -48,6 +48,18 @@ func _action_radius() -> float:
 	return 140.0 if _action == "تم كشفك!" else ACTION_RADIUS
 
 
+var _blocked: bool = false
+
+
+func set_blocked(value: bool) -> void:
+	_blocked = value
+	move = Vector2.ZERO
+	_look = Vector2.ZERO
+	_move_finger = -1
+	_look_finger = -1
+	queue_redraw()
+
+
 func take_look() -> Vector2:
 	var value: Vector2 = _look
 	_look = Vector2.ZERO
@@ -55,7 +67,7 @@ func take_look() -> Vector2:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or _blocked:
 		return
 	if event is InputEventScreenTouch:
 		# زر التفاعل يستجيب لأي إصبع حتى أثناء المشي
