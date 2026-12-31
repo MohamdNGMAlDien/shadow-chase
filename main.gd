@@ -210,7 +210,7 @@ func _build_ui() -> void:
 func _build_profile(layer: CanvasLayer) -> void:
 	var data: Dictionary = Profile.load_data()
 	profile_box = VBoxContainer.new()
-	profile_box.position = Vector2(30, 40)
+	profile_box.position = Vector2(30, 96)
 	profile_box.custom_minimum_size = Vector2(320, 0)
 	layer.add_child(profile_box)
 
