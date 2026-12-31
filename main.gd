@@ -37,7 +37,7 @@ var menu: Control
 
 func _ready() -> void:
 	# التصميم ثابت المواضع: لا ينقلب على الهواتف التي لغتها عربية
-	get_tree().root.layout_direction = Window.LAYOUT_DIRECTION_LTR
+	get_tree().root.set_layout_direction(Window.LAYOUT_DIRECTION_LTR)
 	_build_world()
 	hideouts = HideoutsScript.new()
 	hideouts.name = "Hideouts"

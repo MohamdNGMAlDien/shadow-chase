@@ -7,9 +7,14 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	TranslationServer.set_locale("ar")   # كهاتف لغته عربية
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
+	if main.menu.is_layout_rtl():
+		printerr("SMOKE FAIL: UI is mirrored")
+		quit(1)
+		return
 	# إعلان غرفة وهمية: يجب أن يظهر في القائمة
 	var beacon := PacketPeerUDP.new()
 	beacon.set_dest_address("127.0.0.1", 7778)
