@@ -18,6 +18,12 @@ func _run() -> void:
 			main.game.start_round.rpc(hunter, 0.5, {}, [hunter], map, 7 + map + hunter, 8, 0)
 			for i in 900:
 				await physics_frame
+				# نقبض على اللاعب البشري فنختبر المتابعة
+				if i == 200 and hunter == 2 and not main.game.is_done(1):
+					main.game._caught.rpc(1)
+				if i == 300 and hunter == 2 and not main.game.over:
+					main._on_crouch()
+					print("spectating: ", main.spectator.label(), " camera ", main.spectator.camera.current)
 				if i == 450:
 					main.game.time_left = minf(main.game.time_left, 31.0)
 			if not main.game.over:

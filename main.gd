@@ -12,6 +12,7 @@ const Profile = preload("res://profile.gd")
 const MapScript = preload("res://minimap.gd")
 const Maps = preload("res://maps.gd")
 const SensesScript = preload("res://senses.gd")
+const SpectateScript = preload("res://spectate.gd")
 const RoundScript = preload("res://round.gd")
 const FIRST_BOT_ID: int = 2
 const ROUND_CHOICES: Array = [0, 1, 3, 5]   # 0: كل لاعب صياد مرة
@@ -25,6 +26,7 @@ var peek: Control
 var world: Node3D
 var game: Node
 var senses: CanvasLayer
+var spectator: Node3D
 var profile_box: VBoxContainer
 var profile_label: Label
 var name_input: LineEdit
@@ -57,6 +59,9 @@ func _ready() -> void:
 	senses = SensesScript.new()
 	senses.main = self
 	add_child(senses)
+	spectator = SpectateScript.new()
+	spectator.main = self
+	add_child(spectator)
 	multiplayer.peer_connected.connect(_on_peer_joined)
 	multiplayer.peer_disconnected.connect(_despawn)
 	multiplayer.connected_to_server.connect(_on_connected)
@@ -473,7 +478,9 @@ func _process(_delta: float) -> void:
 	var id: int = multiplayer.get_unique_id()
 	if player.is_hunter:
 		touch.set_crouch(game.listen_text() if game.active and not game.over and game.wait_left <= 0.0 else "")
-	elif player.hidden_in != null or game.over or game.is_done(id):
+	elif game.active and not game.over and game.is_done(id):
+		touch.set_crouch("التالي")
+	elif player.hidden_in != null or game.over:
 		touch.set_crouch("")
 	else:
 		touch.set_crouch("قف" if player.is_crouching else "انحنِ")
@@ -490,6 +497,9 @@ func _process(_delta: float) -> void:
 func _on_crouch() -> void:
 	var player: Node3D = _local_player()
 	if player == null:
+		return
+	if game.active and not game.over and game.is_done(multiplayer.get_unique_id()):
+		spectator.next()
 		return
 	if player.is_hunter:
 		game.listen()

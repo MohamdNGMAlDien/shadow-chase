@@ -226,6 +226,8 @@ func _update_status() -> void:
 			text += "  |  اذهب إلى الضوء الأخضر"
 		elif keys.size() > 0 and id != hunter_id:
 			text += "  |  التقط مفتاحاً"
+		if main.spectator.label() != "":
+			text += "\n" + main.spectator.label()
 	main.status.text = text
 
 
