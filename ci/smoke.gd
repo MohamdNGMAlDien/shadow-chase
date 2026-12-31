@@ -10,6 +10,19 @@ func _run() -> void:
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
+	# إعلان غرفة وهمية: يجب أن يظهر في القائمة
+	var beacon := PacketPeerUDP.new()
+	beacon.set_dest_address("127.0.0.1", 7778)
+	for i in 10:
+		await process_frame
+		beacon.put_packet("SHADOWCHASE1|1|test".to_utf8_buffer())
+	for i in 3:
+		await process_frame
+	if main.discovery.rooms.is_empty():
+		printerr("SMOKE FAIL: room not discovered")
+		quit(1)
+		return
+	print("discovery ok")
 	Engine.time_scale = 6.0
 	main.victim_count = 8
 	main._solo(false)
