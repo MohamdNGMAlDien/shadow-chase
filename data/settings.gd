@@ -2,8 +2,8 @@ extends RefCounted
 # إعدادات اللاعب على هاتفه: حساسية الكاميرا والصوت والاهتزاز
 
 const PATH: String = "user://settings.cfg"
-const SENSITIVITY: Array = [["منخفضة", 0.6], ["متوسطة", 1.0], ["عالية", 1.6]]
-const SOUND: Array = [["كامل", 0.0], ["هادئ (غرفة واحدة)", -14.0], ["مغلق", -80.0]]
+const SENSITIVITY: Array = [0.6, 1.0, 1.6]   # أسماؤها في config/texts.gd
+const SOUND: Array = [0.0, -14.0, -80.0]
 
 static var sensitivity: int = 1
 static var sound: int = 0
@@ -11,7 +11,7 @@ static var vibration: bool = true
 
 
 static func look_factor() -> float:
-	return SENSITIVITY[sensitivity][1]
+	return SENSITIVITY[sensitivity]
 
 
 static func vibrate(milliseconds: int) -> void:
@@ -20,7 +20,7 @@ static func vibrate(milliseconds: int) -> void:
 
 
 static func apply() -> void:
-	AudioServer.set_bus_volume_db(0, SOUND[sound][1])
+	AudioServer.set_bus_volume_db(0, SOUND[sound])
 	AudioServer.set_bus_mute(0, sound == 2)
 
 

@@ -1,6 +1,8 @@
 extends Control
 # النصف الأيسر: عصا الحركة. النصف الأيمن: تدوير الكاميرا
 
+const Texts = preload("res://config/texts.gd")
+const Actions = preload("res://game/actions.gd")
 const RADIUS: float = 110.0
 const ACTION_RADIUS: float = 95.0
 
@@ -39,13 +41,13 @@ func _crouch_center() -> Vector2:
 
 func _action_center() -> Vector2:
 	# زر الكشف كبير وفي الوسط ليسهل اللحاق به
-	if _action == "تم كشفك!":
+	if _action == Actions.DODGE:
 		return Vector2(size.x * 0.5, size.y * 0.68)
 	return size - Vector2(200, 180)
 
 
 func _action_radius() -> float:
-	return 140.0 if _action == "تم كشفك!" else ACTION_RADIUS
+	return 140.0 if _action == Actions.DODGE else ACTION_RADIUS
 
 
 var _blocked: bool = false
@@ -108,10 +110,10 @@ func _draw() -> void:
 	if _action != "":
 		var center: Vector2 = _action_center()
 		var radius: float = _action_radius()
-		var color := Color(0.9, 0.15, 0.1, 0.9) if _action == "تم كشفك!" else Color(0.9, 0.6, 0.15, 0.85)
+		var color := Color(0.9, 0.15, 0.1, 0.9) if _action == Actions.DODGE else Color(0.9, 0.6, 0.15, 0.85)
 		draw_circle(center, radius, color)
 		var font: Font = get_theme_default_font()
-		draw_string(font, center + Vector2(-radius, 14), _action, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, 40)
+		draw_string(font, center + Vector2(-radius, 14), Texts.ACTIONS[_action], HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, 40)
 	if _move_finger != -1:
 		draw_circle(_origin, RADIUS, Color(1, 1, 1, 0.12))
 		draw_circle(_knob, 45.0, Color(1, 1, 1, 0.45))

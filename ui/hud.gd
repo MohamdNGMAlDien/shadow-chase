@@ -1,9 +1,9 @@
 extends CanvasLayer
 # غرفة الانتظار، وشرح الدور في أول الجولة، وقائمة اللعب والإعدادات
 
-const Settings = preload("res://settings.gd")
-const HUNTER_HELP: String = "أنت الصياد\nاقبض على الضحايا قبل وصولهم إلى مناطقهم الآمنة\nاقترب ثم «أمسكه»، و«فحص» للمخابئ\n«أنصت» يكشف على الخريطة من ليس في مخبأ"
-const VICTIM_HELP: String = "أنت الضحية\nاختبئ الآن، وحين تظهر المفاتيح التقط واحداً\nثم اذهب إلى الضوء الأخضر لتنجو\nانحنِ لتمشي بصمت، واضغط «تم كشفك!» فور ظهوره"
+const Settings = preload("res://data/settings.gd")
+const Texts = preload("res://config/texts.gd")
+const Balance = preload("res://config/balance.gd")
 
 var main
 var lobby: Label
@@ -25,7 +25,7 @@ func _ready() -> void:
 	help = _label(30)
 
 	menu_button = Button.new()
-	menu_button.text = "القائمة"
+	menu_button.text = Texts.MENU
 	menu_button.position = Vector2(30, 8)
 	menu_button.custom_minimum_size = Vector2(180, 70)
 	menu_button.add_theme_font_size_override("font_size", 28)
@@ -45,7 +45,7 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 16)
 	center.add_child(box)
 
-	_item(box, "متابعة").pressed.connect(open.bind(false))
+	_item(box, Texts.RESUME).pressed.connect(open.bind(false))
 	_sensitivity = _item(box, "")
 	_sensitivity.pressed.connect(func() -> void:
 		Settings.sensitivity = (Settings.sensitivity + 1) % Settings.SENSITIVITY.size()
@@ -59,7 +59,7 @@ func _ready() -> void:
 		Settings.vibration = not Settings.vibration
 		Settings.vibrate(60)
 		_changed())
-	exit_item = _item(box, "خروج من اللعبة")
+	exit_item = _item(box, Texts.LEAVE_GAME)
 	exit_item.pressed.connect(func() -> void: main._leave_game())
 	_refresh()
 
@@ -93,9 +93,9 @@ func _changed() -> void:
 
 
 func _refresh() -> void:
-	_sensitivity.text = "حساسية الكاميرا: " + Settings.SENSITIVITY[Settings.sensitivity][0]
-	_sound.text = "الصوت: " + Settings.SOUND[Settings.sound][0]
-	_vibration.text = "الاهتزاز: " + ("يعمل" if Settings.vibration else "مغلق")
+	_sensitivity.text = Texts.SENSITIVITY % Texts.SENSITIVITY_LEVELS[Settings.sensitivity]
+	_sound.text = Texts.SOUND % Texts.SOUND_LEVELS[Settings.sound]
+	_vibration.text = Texts.VIBRATION % (Texts.ON if Settings.vibration else Texts.OFF)
 
 
 # اللعبة الجماعية لا تتوقف، وإنما تُحجب عصا التحكم
@@ -127,21 +127,21 @@ func _process(_delta: float) -> void:
 			var id: int = int(str(player.name))
 			var line: String = main.name_of(id)
 			if id == 1:
-				line += " (المضيف)"
+				line += Texts.LOBBY_HOST
 			if id == multiplayer.get_unique_id():
-				line += " — أنت"
+				line += Texts.LOBBY_YOU
 			lines.append(line)
 		var total: int = lines.size()
-		lines.push_front("غرفة الانتظار: " + str(total) + " من " + str(main.MAX_CLIENTS + 1))
+		lines.push_front(Texts.LOBBY_TITLE % [total, Balance.MAX_VICTIMS + 1])
 		if total < 2:
-			lines.append("بانتظار انضمام لاعب آخر...")
+			lines.append(Texts.LOBBY_NEED_PLAYER)
 		elif not multiplayer.is_server():
-			lines.append("بانتظار المضيف ليبدأ المطاردة")
+			lines.append(Texts.LOBBY_WAIT_HOST)
 		lobby.text = "\n".join(lines)
 		lobby.offset_top = 80
 
 	help.visible = playing and game.active and not game.over and game.wait_left > 0.0
 	if help.visible:
 		var hunting: bool = multiplayer.get_unique_id() == game.hunter_id
-		help.text = HUNTER_HELP if hunting else VICTIM_HELP
+		help.text = Texts.HUNTER_HELP if hunting else Texts.VICTIM_HELP
 		help.offset_top = 230 if hunting else 70

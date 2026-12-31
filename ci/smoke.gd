@@ -24,7 +24,7 @@ func _run() -> void:
 		return
 	print("discovery ok")
 	Engine.time_scale = 6.0
-	main.victim_count = 8
+	main.menu.victim_count = 8
 	main._solo(false)
 	for map in 2:
 		for hunter in [1, 2]:
@@ -43,6 +43,28 @@ func _run() -> void:
 				main.game._finish.rpc("test")
 			await process_frame
 			print("round ok: map ", map, " hunter ", hunter, " caught ", main.game.caught.size(), " safe ", main.game.safe.size(), " keys ", main.game.key_holders.size())
+	# أزرار اللاعب البشري: اختباء ثم خروج
+	main.game.start_round.rpc(2, 0.5, {}, [2], 0, 3, 8, 0)
+	for i in 30:
+		await physics_frame
+	var me = main.players.get_node("1")
+	me.position = main.hideouts.spots[0].entry_point
+	main._on_crouch()
+	main._on_action()
+	await process_frame
+	if main.hideouts.spot_of(1) != 0:
+		printerr("SMOKE FAIL: could not hide")
+		quit(1)
+		return
+	main._on_action()
+	await process_frame
+	if main.hideouts.spot_of(1) != -1:
+		printerr("SMOKE FAIL: could not leave")
+		quit(1)
+		return
+	print("hide ok")
+	main.game._finish.rpc("test")
+	await process_frame
 	# قائمة اللعب وأزرار الإعدادات
 	main.hud.open(true)
 	for button in [main.hud._sensitivity, main.hud._sound, main.hud._vibration]:

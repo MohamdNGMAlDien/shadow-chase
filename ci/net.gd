@@ -1,0 +1,57 @@
+extends SceneTree
+# لعبة جماعية حقيقية بين عمليتين على الجهاز نفسه: مضيف ومنضم
+# التشغيل: --script ci/net.gd -- host   أو   -- join
+
+var main
+
+
+func _initialize() -> void:
+	_run("host" in OS.get_cmdline_user_args())
+
+
+func _fail(text: String) -> void:
+	printerr("NET FAIL: ", text)
+	quit(1)
+
+
+# ينتظر حتى يتحقق الشرط أو تمضي المهلة بالثواني
+func _until(condition: Callable, seconds: float) -> bool:
+	var end: int = Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end:
+		if condition.call():
+			return true
+		await process_frame
+	return condition.call()
+
+
+func _run(hosting: bool) -> void:
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	if hosting:
+		main._host()
+		if not await _until(func() -> bool: return main.players.get_child_count() == 2, 40.0):
+			return _fail("no one joined")
+		await _until(func() -> bool: return false, 1.0)
+		main._start_chase()
+	else:
+		await _until(func() -> bool: return false, 3.0)
+		main.menu.ip_input.text = "127.0.0.1"
+		main._join()
+	if not await _until(func() -> bool: return main.game.active, 30.0):
+		return _fail("round did not start")
+	if main.game.hunter_id != 1 or main.game.victim_total != 1 or main.players.get_child_count() != 2:
+		return _fail("wrong round state")
+	await _until(func() -> bool: return false, 2.0)
+	main._on_crouch()
+	main._on_action()
+	if main.names.size() != 2:
+		return _fail("names not shared")
+	if hosting:
+		await _until(func() -> bool: return false, 1.0)
+		main.game._finish.rpc("test")
+	if not await _until(func() -> bool: return main.game.over and main.game.totals.size() == 2, 20.0):
+		return _fail("no scoreboard")
+	print("NET OK ", "host" if hosting else "join")
+	await _until(func() -> bool: return false, 4.0 if hosting else 1.0)
+	quit()

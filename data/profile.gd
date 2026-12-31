@@ -1,8 +1,9 @@
 extends RefCounted
 # الملف الشخصي محفوظ على الهاتف في user://
 
+const Texts = preload("res://config/texts.gd")
 const PATH: String = "user://profile.cfg"
-const DEFAULTS: Dictionary = {"name": "لاعب", "points": 0, "coins": 0, "rounds": 0, "escapes": 0, "catches": 0, "golden": 0}
+const DEFAULTS: Dictionary = {"name": Texts.DEFAULT_NAME, "points": 0, "coins": 0, "rounds": 0, "escapes": 0, "catches": 0, "golden": 0}
 
 
 static func load_data() -> Dictionary:

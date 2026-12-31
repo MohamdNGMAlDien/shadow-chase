@@ -2,6 +2,7 @@ extends Node3D
 # متابعة المباراة بعد القبض أو النجاة: كاميرا خلف لاعب ما زال في اللعب
 # لا تُتابَع الضحية المختبئة، حتى لا يعرف المتابع مخبأها
 
+const Texts = preload("res://config/texts.gd")
 const DELAY: float = 2.0    # ليرى اللاعب ما حدث له أولاً
 
 var main
@@ -76,5 +77,5 @@ func label() -> String:
 	if target == null or not is_instance_valid(target):
 		return ""
 	if int(str(target.name)) == main.game.hunter_id:
-		return "تتابع: الصياد"
-	return "تتابع: " + main.name_of(int(str(target.name)))
+		return Texts.SPECTATING % Texts.HUNTER
+	return Texts.SPECTATING % main.name_of(int(str(target.name)))

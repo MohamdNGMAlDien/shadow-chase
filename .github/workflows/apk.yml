@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, step-1]
   workflow_dispatch:
 
 permissions:
@@ -48,14 +48,23 @@ jobs:
           godot=/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64
           mkdir -p build
           $godot --headless --path . --import 2>&1 | tee import.log
+          timeout 300 $godot --headless --path . --script ci/tests.gd 2>&1 | tee tests.log
+          grep -q "TESTS OK" tests.log
+          timeout 120 $godot --headless --path . --script ci/net.gd -- host > net_host.log 2>&1 &
+          timeout 120 $godot --headless --path . --script ci/net.gd -- join > net_join.log 2>&1 || true
+          wait || true
+          cat net_host.log net_join.log
+          grep -q "NET OK host" net_host.log
+          grep -q "NET OK join" net_join.log
           timeout 600 $godot --headless --fixed-fps 60 --path . --script ci/smoke.gd 2>&1 | tee smoke.log
           grep -q "SMOKE OK" smoke.log
-          if grep -E "SCRIPT ERROR|Parse Error" smoke.log; then exit 1; fi
+          if grep -E "SCRIPT ERROR|Parse Error" tests.log smoke.log net_host.log net_join.log; then exit 1; fi
           $godot --headless --path . --export-debug Android build/shadow-chase.apk 2>&1 | tee export.log
           test -s build/shadow-chase.apk
           if grep -E "SCRIPT ERROR|Parse Error" import.log export.log; then exit 1; fi
 
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -1,16 +1,10 @@
 extends CharacterBody3D
 # لاعب بحركة ثقيلة وكاميرا من منظور الشخص الثالث
 
-const SPEED: float = 3.6
-const HUNTER_SPEED: float = 4.0
-const BOT_SPEED: float = 3.3
-const CROUCH_SPEED: float = 1.8
-const ACCELERATION: float = 7.0   # قلّلها لحركة أثقل
-const BRAKING: float = 10.0
-const TURN_RATE: float = 6.0      # سرعة الالتفاف
+const Balance = preload("res://config/balance.gd")
 const GRAVITY: float = 18.0
 const LOOK_SPEED: float = 0.005
-const Settings = preload("res://settings.gd")
+const Settings = preload("res://data/settings.gd")
 
 var touch: Control
 var model: Node3D
@@ -341,14 +335,14 @@ func _move(delta: float) -> void:
 		direction = Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, pivot.rotation.y)
 	if is_frozen():
 		direction = Vector3.ZERO
-	var speed: float = HUNTER_SPEED if is_hunter else SPEED
+	var speed: float = Balance.HUNTER_SPEED if is_hunter else Balance.SPEED
 	if is_bot:
-		speed = BOT_SPEED
+		speed = Balance.BOT_SPEED
 	if is_crouching:
-		speed = CROUCH_SPEED
+		speed = Balance.CROUCH_SPEED
 	if Time.get_ticks_msec() < _boost_until:
 		speed *= 1.5
-	var rate: float = ACCELERATION if direction.length() > 0.05 else BRAKING
+	var rate: float = Balance.ACCELERATION if direction.length() > 0.05 else Balance.BRAKING
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	flat = flat.move_toward(direction * speed, rate * delta)
 	velocity.x = flat.x
@@ -366,7 +360,7 @@ func _move(delta: float) -> void:
 			flashlight.rotation.x = pitch
 	elif direction.length() > 0.05:
 		var yaw: float = atan2(-direction.x, -direction.z)
-		model.rotation.y = lerp_angle(model.rotation.y, yaw, minf(TURN_RATE * delta, 1.0))
+		model.rotation.y = lerp_angle(model.rotation.y, yaw, minf(Balance.TURN_RATE * delta, 1.0))
 
 	_sync.rpc(position, model.rotation.y, pitch, is_crouching)
 

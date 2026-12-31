@@ -1,7 +1,8 @@
 extends CanvasLayer
 # ما يراه ويسمعه كل لاعب: رؤية الصياد، نبض القلب، الحواف الحمراء، أنفاس المختبئ
 
-const Settings = preload("res://settings.gd")
+const Texts = preload("res://config/texts.gd")
+const Settings = preload("res://data/settings.gd")
 const NEAR: float = 9.0
 const CLOSE: float = 5.0
 const BREATH_DISTANCE: float = 3.5
@@ -106,7 +107,7 @@ func _warn(delta: float, hunter, me) -> float:
 	if lit and not _was_lit and _sting_in <= 0.0:
 		_sting_in = 4.0
 		sting.play()
-		main.game._say("رآك!", 1.2)
+		main.game._say(Texts.HE_SAW_YOU, 1.2)
 		Settings.vibrate(200)
 	_was_lit = lit
 	if distance > NEAR and not lit:
@@ -140,9 +141,9 @@ func _sense_targets(delta: float, hunter) -> void:
 		_hint_left = 1.8
 		if player.hidden_in != null:
 			breath.play()
-			hint.text = "تسمع نَفَساً قريباً..."
+			hint.text = Texts.BREATH_NEAR
 		else:
-			hint.text = "هناك هدف قريب!"
+			hint.text = Texts.TARGET_NEAR
 		Settings.vibrate(60)
 		return
 

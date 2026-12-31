@@ -3,7 +3,7 @@ extends Node3D
 
 const WALL_HEIGHT: float = 3.0
 const PROP_SCALE: float = 0.65
-const Maps = preload("res://maps.gd")
+const Maps = preload("res://world/maps.gd")
 
 var grid := AStarGrid2D.new()
 var lamps: Array = []

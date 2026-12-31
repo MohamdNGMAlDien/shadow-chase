@@ -2,6 +2,8 @@ extends Node
 # اكتشاف الغرف على الشبكة المحلية بلا إنترنت
 # المضيف يعلن عن غرفته كل ثانية، ومن في القائمة يستمع ويعرض زر الانضمام
 
+const Texts = preload("res://config/texts.gd")
+const Transport = preload("res://net/transport.gd")
 const PORT: int = 7778
 const TAG: String = "SHADOWCHASE1"
 const EVERY: float = 1.0
@@ -56,8 +58,7 @@ func _process(delta: float) -> void:
 
 # تُقبل الانضمامات قبل المطاردة وبين الجولات فقط
 func _hosting() -> bool:
-	var peer = multiplayer.multiplayer_peer
-	return peer is ENetMultiplayerPeer and multiplayer.is_server() and (not main.game.active or main.game.over)
+	return Transport.is_hosting(multiplayer) and (not main.game.active or main.game.over)
 
 
 func _announce(delta: float) -> void:
@@ -68,14 +69,13 @@ func _announce(delta: float) -> void:
 	if _sender == null:
 		_sender = PacketPeerUDP.new()
 		_sender.set_broadcast_enabled(true)
-	var player_name: String = str(main.names.get(1, "لاعب")).replace("|", " ")
+	var player_name: String = str(main.names.get(1, Texts.DEFAULT_NAME)).replace("|", " ")
 	var packet: PackedByteArray = (TAG + "|" + str(main.players.get_child_count()) + "|" + player_name).to_utf8_buffer()
 	# بعض الهواتف لا تمرر العنوان العام من نقطة الاتصال، فنرسل لكل شبكة فرعية أيضاً
 	var targets: Array = ["255.255.255.255"]
-	for address in IP.get_local_addresses():
-		if address.begins_with("192.168.") or address.begins_with("10.") or address.begins_with("172."):
-			var parts: PackedStringArray = address.split(".")
-			targets.append(parts[0] + "." + parts[1] + "." + parts[2] + ".255")
+	for address in Transport.local_addresses():
+		var parts: PackedStringArray = address.split(".")
+		targets.append(parts[0] + "." + parts[1] + "." + parts[2] + ".255")
 	for target in targets:
 		_sender.set_dest_address(target, PORT)
 		_sender.put_packet(packet)
@@ -102,20 +102,20 @@ func _listen(delta: float) -> void:
 
 
 func _refresh() -> void:
-	_info.text = "جار البحث عن غرف..." if rooms.is_empty() else "غرف قريبة:"
+	_info.text = Texts.SEARCHING if rooms.is_empty() else Texts.ROOMS
 	var found: Array = rooms.keys()
 	for i in _buttons.size():
 		var button: Button = _buttons[i]
 		button.visible = i < found.size()
 		if button.visible:
 			var room: Dictionary = rooms[found[i]]
-			button.text = "انضم إلى غرفة %s\n(%d لاعب)" % [room["name"], room["players"]]
-			button.disabled = main.join_button.disabled
+			button.text = Texts.JOIN_ROOM % [room["name"], room["players"]]
+			button.disabled = main.menu.join_button.disabled
 			button.set_meta("address", found[i])
 
 
 func _pick(button: Button) -> void:
-	main.ip_input.text = button.get_meta("address")
+	main.menu.ip_input.text = button.get_meta("address")
 	main._join()
 
 
