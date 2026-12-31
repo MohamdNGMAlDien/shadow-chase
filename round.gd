@@ -1,10 +1,11 @@
 extends Node
 # منطق الجولة: المضيف هو الحكم. ويشمل الخصم الآلي للتجربة الفردية
 
-const ROUND_SECONDS: float = 180.0       # لاعبان أو ثلاثة
-const BIG_ROUND_SECONDS: float = 240.0   # أربعة فأكثر
+const ROUND_SECONDS: float = 180.0       # حتى 3 ضحايا
+const BIG_ROUND_SECONDS: float = 240.0   # 4 أو 5
+const HUGE_ROUND_SECONDS: float = 300.0  # من 6 إلى 8
 const FINAL_SECONDS: float = 30.0
-const ITEM_COUNT: int = 6
+const MIN_ITEMS: int = 6
 const GOLDEN_CHANCE: float = 0.25
 const Profile = preload("res://profile.gd")
 const KEY_DELAY: float = 15.0       # بعد انطلاق الصياد
@@ -15,7 +16,6 @@ const STUN: float = 1.5
 const BOOST: float = 2.0
 const LISTEN_WARNING: float = 1.5   # مهلة للضحايا قبل ظهورهم، والصياد ثابت
 const LISTEN_SHOW: float = 2.0
-const LISTEN_COOLDOWN: float = 25.0
 const VIEW_RANGE: float = 10.0      # مدى المصباح
 const VIEW_ANGLE: float = 36.0      # نصف زاوية المصباح بالدرجات
 const CLOSE_SIGHT: float = 1.5      # ما يراه حوله خارج الضوء
@@ -26,7 +26,11 @@ var main
 var active: bool = false
 var over: bool = false
 var hunter_id: int = 0
-var bot_id: int = 0
+var bots: Dictionary = {}           # أرقام اللاعبين الآليين في التجربة الفردية
+var victim_total: int = 1
+var round_limit: int = 0            # 0 يعني أن يأخذ كل لاعب دور الصياد
+var listen_wait: float = 25.0
+var brains: Dictionary = {}         # حالة كل ضحية آلية
 var wait_left: float = 0.0
 var time_left: float = 0.0
 var message: String = ""
@@ -41,7 +45,6 @@ var my_zone: Node3D = null
 # عند المضيف فقط
 var keys_spawned: bool = false
 var zones: Dictionary = {}
-var bot_leave_in: float = 2.0
 
 # عند المضيف فقط
 var pending_victim: int = 0
@@ -118,7 +121,7 @@ func _reset() -> void:
 	golden_index = -1
 	pending_victim = 0
 	bot_dodge_in = -1.0
-	bot_leave_in = 2.0
+	brains.clear()
 	dodge_left = 0.0
 	listen_in = -1.0
 	reveal_left = 0.0
@@ -138,14 +141,16 @@ func _reset() -> void:
 	main.peek.show_kind("")
 	main.results.visible = false
 	main.rematch_button.visible = false
-	main.exit_button.visible = bot_id != 0
+	main.exit_button.visible = not bots.is_empty()
 
 
 @rpc("authority", "call_local", "reliable")
-func start_round(hunter: int, delay: float, match_totals: Dictionary, match_hunted: Array, map: int, variation: int) -> void:
+func start_round(hunter: int, delay: float, match_totals: Dictionary, match_hunted: Array, map: int, variation: int, victims: int, rounds: int) -> void:
 	_reset()
 	map_index = map
-	main.rebuild_world(map, variation)
+	victim_total = victims
+	round_limit = rounds
+	main.rebuild_world(map, variation, victims)
 	_say("الخريطة: " + main.world.data["name"], 2.5)
 	totals = match_totals.duplicate()
 	hunted = match_hunted.duplicate()
@@ -154,11 +159,26 @@ func start_round(hunter: int, delay: float, match_totals: Dictionary, match_hunt
 	hunter_id = hunter
 	wait_left = delay
 	listen_cooldown = 10.0
-	round_length = BIG_ROUND_SECONDS if main.players.get_child_count() > 3 else ROUND_SECONDS
+	round_length = ROUND_SECONDS
+	listen_wait = 25.0
+	if victims >= 6:
+		round_length = HUGE_ROUND_SECONDS
+		listen_wait = 15.0
+	elif victims >= 4:
+		round_length = BIG_ROUND_SECONDS
+		listen_wait = 20.0
 	time_left = round_length
+	# الترتيب نفسه عند جميع الأجهزة، فلا يبدأ لاعبان في المكان نفسه
+	var order: Array = _ids()
 	for player in main.players.get_children():
 		var id: int = int(str(player.name))
-		player.reset_to(main.world.data["start"] + Vector3((id % 3 - 1) * 0.9, 0.1, 0))
+		var slot: int = order.find(id)
+		player.reset_to(main.world.data["start"] + Vector3((slot % 3 - 1) * 0.9, 0.1, (slot / 3 - 1) * 0.9))
+		player.set_tag_color(slot)
+		# الآليون لا يسدّون طريق بعضهم في الأبواب
+		for other in main.players.get_children():
+			if other != player and bots.has(id) and bots.has(int(str(other.name))):
+				player.add_collision_exception_with(other)
 		if id == hunter:
 			player.make_hunter()
 			player.freeze(delay)
@@ -198,6 +218,7 @@ func _update_status() -> void:
 			text = "اختبئ! الصياد ينطلق بعد " + str(ceili(wait_left))
 	else:
 		text = "الوقت المتبقي " + str(ceili(time_left))
+		text += "  |  لم يُقبض على " + str(maxi(victim_total - caught.size(), 0)) + " من " + str(victim_total)
 		var id: int = _local_id()
 		if safe.has(id):
 			text += "  |  أنت في أمان"
@@ -217,7 +238,7 @@ func _host_update(delta: float) -> void:
 		if bot_dodge_in >= 0.0:
 			bot_dodge_in -= delta
 			if bot_dodge_in < 0.0:
-				_try_dodge(bot_id)
+				_try_dodge(pending_victim)
 		if pending_victim != 0 and pending_left <= 0.0:
 			var victim: int = pending_victim
 			pending_victim = 0
@@ -228,7 +249,7 @@ func _host_update(delta: float) -> void:
 		_update_goals()
 	if not over:
 		_check_end()
-	if bot_id != 0 and not over:
+	if not bots.is_empty() and not over:
 		_bot_update()
 
 
@@ -258,7 +279,7 @@ func _try_listen(id: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _listen_started() -> void:
-	listen_cooldown = LISTEN_COOLDOWN
+	listen_cooldown = listen_wait
 	listen_in = LISTEN_WARNING
 	var hunter = _player(hunter_id)
 	if hunter != null:
@@ -283,17 +304,17 @@ func _update_listen(delta: float) -> void:
 	var me = _player(_local_id())
 	if _local_id() != hunter_id and me != null and me.hidden_in == null and not is_done(_local_id()):
 		_say("إنه يراك على الخريطة!", LISTEN_SHOW)
-	if multiplayer.is_server() and hunter_id == bot_id:
+	if multiplayer.is_server() and bots.has(hunter_id):
 		_bot_use_reveal()
 
 
 # الصياد الآلي يتجه إلى أقرب من ظهر له
 func _bot_use_reveal() -> void:
-	var bot = _player(bot_id)
+	var bot = _player(hunter_id)
 	var best: float = 1000.0
 	for player in main.players.get_children():
 		var id: int = int(str(player.name))
-		if id == bot_id or is_done(id) or player.hidden_in != null:
+		if id == hunter_id or is_done(id) or player.hidden_in != null:
 			continue
 		var distance: float = bot.position.distance_to(player.position)
 		if distance < best:
@@ -437,7 +458,7 @@ func _begin_catch(victim: int) -> void:
 		return
 	pending_victim = victim
 	pending_left = WINDOW + TOLERANCE
-	if victim == bot_id:
+	if bots.has(victim):
 		bot_dodge_in = 0.4 if randf() < 0.6 else -1.0
 	_catch_started.rpc(victim)
 
@@ -447,7 +468,7 @@ func _try_dodge(id: int) -> void:
 		return
 	pending_victim = 0
 	escaped[id] = true
-	bot_has_goal = false
+	brains.erase(id)
 	_dodged.rpc(id)
 
 
@@ -540,6 +561,14 @@ func _finish(text: String) -> void:
 
 # ---------- المفاتيح والمناطق الآمنة ----------
 
+func _ids() -> Array:
+	var ids: Array = []
+	for player in main.players.get_children():
+		ids.append(int(str(player.name)))
+	ids.sort()
+	return ids
+
+
 func _victims() -> Array:
 	var ids: Array = []
 	for player in main.players.get_children():
@@ -555,8 +584,10 @@ func _update_goals() -> void:
 		items_spawned = true
 		var spots: Array = main.world.data["item_points"].duplicate()
 		spots.shuffle()
-		var golden: int = randi() % ITEM_COUNT if randf() < GOLDEN_CHANCE else -1
-		_spawn_items.rpc(spots.slice(0, ITEM_COUNT), golden)
+		# أغراض أكثر كلما كثر الضحايا
+		var count: int = mini(maxi(MIN_ITEMS, victim_total + 3), spots.size())
+		var golden: int = randi() % count if randf() < GOLDEN_CHANCE else -1
+		_spawn_items.rpc(spots.slice(0, count), golden)
 	if not keys_spawned:
 		if wait_left > 0.0 or time_left > round_length - KEY_DELAY:
 			return
@@ -577,14 +608,14 @@ func _update_goals() -> void:
 		if final_phase and not key_holders.has(id):
 			key_holders[id] = true
 			_assign_zone(id, player.position)
-			if id != bot_id:
+			if not bots.has(id):
 				_show_zone.rpc_id(id, zones[id])
 		if not key_holders.has(id):
 			for i in keys.size():
 				if keys[i] != null and _flat_distance(player.position, keys[i].position) < PICK_DISTANCE:
 					_assign_zone(id, keys[i].position)
 					_key_taken.rpc(i, id)
-					if id != bot_id:
+					if not bots.has(id):
 						_show_zone.rpc_id(id, zones[id])
 					break
 		elif _flat_distance(player.position, zones[id]) < PICK_DISTANCE:
@@ -700,8 +731,9 @@ func _score(id: int) -> Dictionary:
 	var lines: Array = []
 	var total: int = 0
 	if id == hunter_id:
-		total = catches * 25
-		lines.append("القبض: " + str(catches) + " × 25")
+		# حصة المقبوض عليهم، فلا يتضخم رصيد الصياد بكثرة الضحايا
+		total = roundi(80.0 * catches / maxi(victim_total, 1))
+		lines.append("القبض " + str(catches) + " من " + str(victim_total) + ": +" + str(total))
 		if catches > 0 and safe.is_empty():
 			total += 20
 			lines.append("لم ينجُ أحد: +20")
@@ -746,13 +778,12 @@ func award() -> void:
 # لوحة المباراة بعد كل جولة
 func _show_board() -> void:
 	var ids: Array = []
-	match_over = true
 	for player in main.players.get_children():
 		var id: int = int(str(player.name))
 		ids.append(id)
 		totals[id] = totals.get(id, 0) + _score(id)["total"]
-		if not hunted.has(id):
-			match_over = false
+	var planned: int = ids.size() if round_limit == 0 else mini(round_limit, ids.size())
+	match_over = hunted.size() >= planned
 	ids.sort_custom(func(a, b): return totals[a] > totals[b])
 
 	var mine: Dictionary = _score(_local_id())
@@ -760,7 +791,7 @@ func _show_board() -> void:
 	if match_over:
 		lines.append("انتهت المباراة!")
 	else:
-		lines.append("الجولة " + str(hunted.size()) + " من " + str(ids.size()))
+		lines.append("الجولة " + str(hunted.size()) + " من " + str(planned))
 	lines.append("جولتك: " + str(mine["total"]) + " نقطة")
 	lines.append("  |  ".join(mine["lines"]))
 	lines.append("")
@@ -772,7 +803,7 @@ func _show_board() -> void:
 			lines.append("تعادل!")
 		else:
 			lines.append("الفائز: " + main.name_of(ids[0]) + " 🏆")
-	main.show_results("\n".join(lines))
+	main.show_results("\n".join(lines), ids.size())
 	main.rematch_button.text = "مباراة جديدة" if match_over else "الجولة التالية (تبديل الأدوار)"
 
 
@@ -873,30 +904,36 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 
 
 func _bot_update() -> void:
-	var bot = _player(bot_id)
-	if bot == null or is_done(bot_id):
-		return
-	bot.bot_direction = Vector3.ZERO
-	if bot_id == hunter_id:
-		_bot_hunt(bot)
-	else:
-		_bot_hide(bot)
+	for id in bots:
+		var bot = _player(id)
+		if bot == null or is_done(id):
+			continue
+		bot.bot_direction = Vector3.ZERO
+		if id == hunter_id:
+			_bot_hunt(bot)
+		else:
+			_bot_hide(bot, id)
 
 
 func _bot_hunt(bot) -> void:
 	if wait_left > 0.0 or bot.is_frozen():
 		return
 	if _catch_target(CATCH_DISTANCE - 0.2) != 0:
-		_try_catch(bot_id)
+		_try_catch(hunter_id)
 		return
+	# يطارد أقرب من يراه
+	var target = null
 	for player in main.players.get_children():
 		if player != bot and player.hidden_in == null and not is_done(int(str(player.name))) and sees(bot, player):
-			bot_last_seen = player.position
-			bot_chasing = true
-			_steer(bot, player.position)
-			return
+			if target == null or bot.position.distance_to(player.position) < bot.position.distance_to(target.position):
+				target = player
+	if target != null:
+		bot_last_seen = target.position
+		bot_chasing = true
+		_steer(bot, target.position)
+		return
 	if not bot_chasing and listen_cooldown <= 0.0:
-		_try_listen(bot_id)
+		_try_listen(hunter_id)
 		return
 	# فقد أثره: يذهب إلى آخر مكان رآه فيه
 	if bot_chasing:
@@ -917,32 +954,58 @@ func _bot_hunt(bot) -> void:
 	if _flat_distance(bot.position, bot_goal) < 0.5:
 		bot_has_goal = false
 		if _spot_near(bot.position, main.REACH) != -1:
-			_try_inspect(bot_id)
+			_try_inspect(hunter_id)
 	else:
 		_steer(bot, bot_goal)
 
 
-func _bot_hide(bot) -> void:
-	# بعد ظهور المفاتيح يغادر مخبأه بقليل
-	if keys_spawned and bot.hidden_in != null:
-		bot_leave_in -= get_process_delta_time()
-		if bot_leave_in <= 0.0:
-			main._set_occupant.rpc(main._spot_of(bot_id), 0)
-			bot_has_goal = false
+# لكل ضحية آلية قرارها: أغلبهم في المخابئ، والباقون منحنون خلف الأثاث
+func _brain(id: int) -> Dictionary:
+	if not brains.has(id):
+		var use_spot: bool = randf() < 0.7
+		var goal: Vector3 = main.world.data["item_points"].pick_random()
+		if use_spot:
+			var free: Array = []
+			var taken: Array = []
+			for other in brains.values():
+				taken.append(other["goal"])
+			for spot in main.spots:
+				if spot.occupant == 0 and not taken.has(spot.entry_point):
+					free.append(spot.entry_point)
+			if free.is_empty():
+				use_spot = false
+			else:
+				goal = free.pick_random()
+		brains[id] = {"goal": goal, "spot": use_spot, "leave_in": randf_range(1.0, 8.0)}
+	return brains[id]
+
+
+func _bot_hide(bot, id: int) -> void:
+	var brain: Dictionary = _brain(id)
+	# بعد ظهور المفاتيح يغادر مخبأه، وكلٌّ في وقته
+	if bot.hidden_in != null:
+		if keys_spawned:
+			brain["leave_in"] -= get_process_delta_time()
+			if brain["leave_in"] <= 0.0:
+				main._set_occupant.rpc(main._spot_of(id), 0)
 		return
-	if bot.hidden_in != null or bot.is_frozen():
+	if bot.is_frozen():
 		return
-	if keys_spawned:
-		if key_holders.has(bot_id):
-			_steer(bot, zones[bot_id])
-			return
-		for key in keys:
-			if key != null:
-				_steer(bot, key.position)
-				return
 	var hunter = _player(hunter_id)
-	bot.is_crouching = bot.position.distance_to(hunter.position) < 7.0 and not escaped.has(bot_id)
-	if escaped.has(bot_id):
+	bot.is_crouching = bot.position.distance_to(hunter.position) < 7.0 and not escaped.has(id)
+	if keys_spawned:
+		if key_holders.has(id):
+			_steer(bot, zones[id])
+			return
+		# أقرب مفتاح إليه
+		var best = null
+		for key in keys:
+			if key != null and (best == null or _flat_distance(bot.position, key.position) < _flat_distance(bot.position, best.position)):
+				best = key
+		if best != null:
+			_steer(bot, best.position)
+			return
+	if escaped.has(id):
 		# يهرب إلى الطرف البعيد عن الصياد
 		var far: Vector3 = main.world.data["search_points"][0]
 		for point in main.world.data["search_points"]:
@@ -950,12 +1013,14 @@ func _bot_hide(bot) -> void:
 				far = point
 		_steer(bot, far)
 		return
-	if not bot_has_goal:
-		bot_goal = main.spots[randi() % main.spots.size()].entry_point
-		bot_has_goal = true
-	if _flat_distance(bot.position, bot_goal) < 0.5:
-		var index: int = _spot_near(bot.position, main.REACH)
-		if index != -1 and main.spots[index].occupant == 0:
-			main._set_occupant.rpc(index, bot_id)
+	if _flat_distance(bot.position, brain["goal"]) < 0.5:
+		if brain["spot"]:
+			var index: int = _spot_near(bot.position, main.REACH)
+			if index != -1 and main.spots[index].occupant == 0:
+				main._set_occupant.rpc(index, id)
+			else:
+				brains.erase(id)
+		else:
+			bot.is_crouching = true
 	else:
-		_steer(bot, bot_goal)
+		_steer(bot, brain["goal"])

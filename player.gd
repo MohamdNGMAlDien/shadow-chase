@@ -25,6 +25,8 @@ var _last_position: Vector3
 var _anim_speed: float = 0.0
 var _action_until: int = 0
 var step_sound: AudioStreamPlayer3D
+var tag: Label3D                    # اسم اللاعب فوق رأسه، يراه الضحايا فقط
+const TAG_COLORS: Array = [Color(1, 1, 1), Color(0.35, 0.75, 1), Color(1, 0.85, 0.2), Color(0.45, 1, 0.45), Color(1, 0.5, 0.8), Color(1, 0.6, 0.25), Color(0.75, 0.55, 1), Color(0.3, 1, 0.9), Color(1, 0.45, 0.4)]
 var _step_in: float = 0.0
 var is_crouching: bool = false
 var _knock: Vector3 = Vector3.ZERO
@@ -65,10 +67,22 @@ func _build_body() -> void:
 	_set_character("Rogue_Hooded" if id % 2 == 1 else "Mage")
 	_last_position = position
 
+	tag = Label3D.new()
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.font_size = 40
+	tag.outline_size = 10
+	tag.pixel_size = 0.005
+	tag.visible = false
+	add_child(tag)
+
 	step_sound = AudioStreamPlayer3D.new()
 	step_sound.unit_size = 4.0
 	step_sound.max_distance = 16.0
 	add_child(step_sound)
+
+
+func set_tag_color(slot: int) -> void:
+	tag.modulate = TAG_COLORS[slot % TAG_COLORS.size()]
 
 
 # صوت المشي والجري
@@ -195,6 +209,10 @@ func reset_to(pos: Vector3) -> void:
 
 # إعادة اللاعب إلى حالة الضحية قبل جولة جديدة
 func reset_role() -> void:
+	collision_layer = 2
+	collision_mask = 1 | 2 | 8
+	for other in get_collision_exceptions():
+		remove_collision_exception_with(other)
 	is_hunter = false
 	is_caught = false
 	is_safe = false
@@ -239,6 +257,8 @@ func make_hunter() -> void:
 
 func set_caught() -> void:
 	is_caught = true
+	collision_layer = 0
+	collision_mask = 1 | 8
 	act("Death_A", 1.0)
 
 

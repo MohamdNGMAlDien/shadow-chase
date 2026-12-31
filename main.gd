@@ -2,7 +2,7 @@ extends Node3D
 # المشهد الرئيسي: الممر، القائمة، والاتصال المحلي
 
 const PORT: int = 7777
-const MAX_CLIENTS: int = 5
+const MAX_CLIENTS: int = 8
 const PlayerScript = preload("res://player.gd")
 const TouchScript = preload("res://touch.gd")
 const WorldScript = preload("res://world.gd")
@@ -13,10 +13,13 @@ const MapScript = preload("res://minimap.gd")
 const Maps = preload("res://maps.gd")
 const SensesScript = preload("res://senses.gd")
 const RoundScript = preload("res://round.gd")
-const BOT_ID: int = 2
+const FIRST_BOT_ID: int = 2
+const ROUND_CHOICES: Array = [0, 1, 3, 5]   # 0: كل لاعب صياد مرة
 const REACH: float = 1.3
 
 var spots: Array = []
+var victim_count: int = 4            # للتجربة الفردية
+var round_choice: int = 0
 var names: Dictionary = {}           # أسماء اللاعبين حسب رقمهم
 var peek: Control
 var world: Node3D
@@ -42,7 +45,7 @@ var join_button: Button
 
 func _ready() -> void:
 	_build_world()
-	rebuild_world(0, 0)
+	rebuild_world(0, 0, 1)
 	players = Node3D.new()
 	players.name = "Players"
 	add_child(players)
@@ -137,6 +140,19 @@ func _build_ui() -> void:
 	join_button = _button("انضمام")
 	join_button.pressed.connect(_join)
 
+	var options := HBoxContainer.new()
+	menu.add_child(options)
+	var victims_button := _option_button(options)
+	victims_button.pressed.connect(func() -> void:
+		victim_count = victim_count % 8 + 1
+		victims_button.text = "ضحايا التجربة: " + str(victim_count))
+	victims_button.text = "ضحايا التجربة: " + str(victim_count)
+	var rounds_button := _option_button(options)
+	rounds_button.pressed.connect(func() -> void:
+		round_choice = (round_choice + 1) % ROUND_CHOICES.size()
+		rounds_button.text = _rounds_text())
+	rounds_button.text = _rounds_text()
+
 	_button("تجربة: أنت الضحية").pressed.connect(_solo.bind(false))
 	_button("تجربة: أنت الصياد").pressed.connect(_solo.bind(true))
 
@@ -200,7 +216,22 @@ func _save_name(text: String) -> void:
 	Profile.save_data(data)
 
 
-func show_results(text: String) -> void:
+func _option_button(row: HBoxContainer) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(0, 80)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 28)
+	row.add_child(button)
+	return button
+
+
+func _rounds_text() -> String:
+	var rounds: int = ROUND_CHOICES[round_choice]
+	return "الجولات: " + ("الكل" if rounds == 0 else str(rounds))
+
+
+func show_results(text: String, player_total: int) -> void:
+	results.add_theme_font_size_override("font_size", 32 if player_total <= 4 else 25)
 	results.text = text
 	results.visible = true
 
@@ -219,11 +250,13 @@ func _corner_button(layer: CanvasLayer, text: String) -> Button:
 func _solo(as_hunter: bool) -> void:
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_start_game()
-	_spawn(BOT_ID, true)
-	game.bot_id = BOT_ID
+	# أنت ضمن الضحايا، أو أنت الصياد وكلهم آليون
+	for i in victim_count:
+		_spawn(FIRST_BOT_ID + i, true)
+		game.bots[FIRST_BOT_ID + i] = true
 	exit_button.visible = true
-	var first: int = 1 if as_hunter else BOT_ID
-	game.start_round.rpc(first, 10.0, {}, [first], randi() % Maps.ALL.size(), randi())
+	var first: int = 1 if as_hunter else FIRST_BOT_ID
+	game.start_round.rpc(first, 10.0, {}, [first], randi() % Maps.ALL.size(), randi(), victim_count, ROUND_CHOICES[round_choice])
 
 
 # في اللعب الجماعي: المضيف هو الصياد
@@ -236,7 +269,7 @@ func _start_chase() -> void:
 	for i in spots.size():
 		if spots[i].occupant != 0:
 			_set_occupant.rpc(i, 0)
-	game.start_round.rpc(1, 20.0, {}, [1], randi() % Maps.ALL.size(), randi())
+	game.start_round.rpc(1, 20.0, {}, [1], randi() % Maps.ALL.size(), randi(), players.get_child_count() - 1, ROUND_CHOICES[round_choice])
 
 
 # المضيف يبدأ جولة جديدة، وينتقل دور الصياد للاعب التالي
@@ -266,10 +299,10 @@ func _rematch() -> void:
 				next_hunter = candidate
 				break
 	match_hunted.append(next_hunter)
-	var solo: bool = game.bot_id != 0
+	var solo: bool = not game.bots.is_empty()
 	if not solo:
 		multiplayer.multiplayer_peer.refuse_new_connections = true
-	game.start_round.rpc(next_hunter, 10.0 if solo else 20.0, match_totals, match_hunted, map_index, randi())
+	game.start_round.rpc(next_hunter, 10.0 if solo else 20.0, match_totals, match_hunted, map_index, randi(), ids.size() - 1, game.round_limit)
 
 
 func _leave_game() -> void:
@@ -372,12 +405,12 @@ func _despawn(id: int) -> void:
 # ---------- المخابئ: المضيف هو من يقرر ----------
 
 # بناء الخريطة ومخابئها من جديد
-func rebuild_world(map_index: int, variation: int) -> void:
+func rebuild_world(map_index: int, variation: int, victims: int) -> void:
 	for spot in spots:
 		remove_child(spot)
 		spot.queue_free()
 	spots.clear()
-	world.build(map_index, variation)
+	world.build(map_index, variation, victims)
 	for spot in world.spot_list:
 		_add_spot(spot[0], spot[1], spot[2])
 
@@ -398,8 +431,8 @@ func _set_name(player_name: String) -> void:
 
 
 func name_of(id: int) -> String:
-	if game.bot_id == id:
-		return "الروبوت"
+	if game.bots.has(id):
+		return "روبوت " + str(id - FIRST_BOT_ID + 1)
 	return names.get(id, "لاعب")
 
 

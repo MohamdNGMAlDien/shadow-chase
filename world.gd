@@ -17,7 +17,7 @@ var _materials: Dictionary = {}
 
 
 # نفس الخريطة والبذرة تعطيان النتيجة نفسها على جميع الأجهزة
-func build(map_index: int, variation: int) -> void:
+func build(map_index: int, variation: int, victims: int) -> void:
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -48,9 +48,11 @@ func build(map_index: int, variation: int) -> void:
 		_prop(item[0], item[1], item[2], item[3])
 	var random := RandomNumberGenerator.new()
 	random.seed = variation
-	for cover in _pick(data["covers"], data["cover_count"], random):
+	# مخابئ وسواتر أكثر كلما كثر الضحايا
+	var extra: int = 4 if victims >= 6 else (2 if victims >= 4 else 0)
+	for cover in _pick(data["covers"], data["cover_count"] + extra, random):
 		_cover(cover[0], cover[1])
-	spot_list = _pick(data["spots"], data["spot_count"], random)
+	spot_list = _pick(data["spots"], data["spot_count"] + extra, random)
 
 	for pos in data["lamps"]:
 		var lamp := OmniLight3D.new()

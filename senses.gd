@@ -79,6 +79,11 @@ func _process(delta: float) -> void:
 		if playing and my_id == game.hunter_id and id != my_id and not game.is_done(id):
 			shown = game.sees(hunter, player)
 		player.character.visible = shown
+		var tagged: bool = playing and my_id != game.hunter_id and id != my_id and id != game.hunter_id and player.hidden_in == null and not game.is_done(id)
+		player.tag.visible = tagged
+		if tagged:
+			player.tag.text = main.name_of(id)
+			player.tag.position.y = 1.2 if player.is_crouching else 1.8
 
 	if playing and game.wait_left <= 0.0 and my_id != 0:
 		if my_id == game.hunter_id:

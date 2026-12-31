@@ -11,10 +11,11 @@ func _run() -> void:
 	root.add_child(main)
 	await process_frame
 	Engine.time_scale = 6.0
+	main.victim_count = 8
 	main._solo(false)
 	for map in 2:
 		for hunter in [1, 2]:
-			main.game.start_round.rpc(hunter, 0.5, {}, [hunter], map, 7 + map + hunter)
+			main.game.start_round.rpc(hunter, 0.5, {}, [hunter], map, 7 + map + hunter, 8, 0)
 			for i in 900:
 				await physics_frame
 				if i == 450:
@@ -22,7 +23,7 @@ func _run() -> void:
 			if not main.game.over:
 				main.game._finish.rpc("test")
 			await process_frame
-			print("round ok: map ", map, " hunter ", hunter)
+			print("round ok: map ", map, " hunter ", hunter, " caught ", main.game.caught.size(), " safe ", main.game.safe.size(), " keys ", main.game.key_holders.size())
 	main._rematch()
 	for i in 120:
 		await physics_frame
