@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_tiers()
 	_scores()
 	_maps()
+	_doors()
 	if _failed == 0:
 		print("TESTS OK")
 	quit(1 if _failed > 0 else 0)
@@ -55,3 +56,68 @@ func _maps() -> void:
 		_check(map["name"] + " keys", map["key_points"].size() >= Balance.MAX_VICTIMS, true)
 		_check(map["name"] + " zones", map["zone_points"].size() >= Balance.MAX_VICTIMS, true)
 		_check(map["name"] + " spots", map["spots"].size() >= Balance.MAX_VICTIMS, true)
+
+
+# لا شيء يسد باباً: يجب أن يمر جسم أعرض من اللاعب عبر كل فتحة
+func _doors() -> void:
+	for map in Maps.ALL:
+		var floors: Array = []
+		for area in map["areas"]:
+			floors.append(area[0])
+		floors.append_array(map["doors"])
+		# كل ما قد يقف في الطريق، بما فيه كل المخابئ والسواتر المحتملة
+		var blocks: Array = []
+		for prop in map["props"]:
+			if prop[3] != Vector3.ZERO:
+				blocks.append(_footprint(prop[1], prop[3]))
+		for spot in map["spots"]:
+			blocks.append(_footprint(spot[1], Vector3(1.2, 1, 2.2) if spot[0] == "bed" else Vector3(0.8, 1, 1.4)))
+		for cover in map["covers"]:
+			blocks.append(_footprint(cover[0], cover[1]))
+		for door in map["doors"]:
+			_check(map["name"] + " door " + str(door.position), _passable(door, floors, blocks, 0.55), true)
+
+
+func _footprint(center: Vector3, size: Vector3) -> Rect2:
+	return Rect2(center.x - size.x / 2.0, center.z - size.z / 2.0, size.x, size.z)
+
+
+func _clear(point: Vector2, radius: float, floors: Array, blocks: Array) -> bool:
+	for dx in [-radius, 0.0, radius]:
+		for dz in [-radius, 0.0, radius]:
+			var cell := Vector2i(floori(point.x + dx * 0.999), floori(point.y + dz * 0.999))
+			if not floors.any(func(rect: Rect2i) -> bool: return rect.has_point(cell)):
+				return false
+	for block in blocks:
+		if point.distance_to(point.clamp(block.position, block.end)) < radius:
+			return false
+	return true
+
+
+# بحث في شبكة دقيقة من جهة الباب إلى جهته الأخرى
+func _passable(door: Rect2i, floors: Array, blocks: Array, radius: float) -> bool:
+	const STEP: float = 0.1
+	var sideways: bool = door.size.x == 1 and door.size.y == 2    # يُعبر على محور x
+	var margin := Vector2(2.0, 1.5) if sideways else Vector2(1.5, 2.0)
+	var origin: Vector2 = Vector2(door.position) - margin
+	var span: Vector2 = Vector2(door.size) + margin * 2.0
+	var count := Vector2i(int(span.x / STEP) + 1, int(span.y / STEP) + 1)
+	var seen: Dictionary = {}
+	var queue: Array[Vector2i] = []
+	for i in (count.y if sideways else count.x):
+		var cell := Vector2i(0, i) if sideways else Vector2i(i, 0)
+		if _clear(origin + Vector2(cell) * STEP, radius, floors, blocks):
+			seen[cell] = true
+			queue.append(cell)
+	while not queue.is_empty():
+		var at: Vector2i = queue.pop_back()
+		if (sideways and at.x == count.x - 1) or (not sideways and at.y == count.y - 1):
+			return true
+		for step in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = at + step
+			if next.x < 0 or next.y < 0 or next.x >= count.x or next.y >= count.y or seen.has(next):
+				continue
+			seen[next] = true
+			if _clear(origin + Vector2(next) * STEP, radius, floors, blocks):
+				queue.append(next)
+	return false

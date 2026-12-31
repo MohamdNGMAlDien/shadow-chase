@@ -23,6 +23,7 @@ func _shot(name: String) -> void:
 
 
 func _run() -> void:
+	TranslationServer.set_locale("ar")   # كهاتف لغته عربية
 	root.size = Vector2i(1280, 720)
 	DirAccess.make_dir_recursive_absolute("res://build/shots")
 	main = load("res://main.tscn").instantiate()
