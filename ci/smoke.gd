@@ -15,6 +15,16 @@ func _run() -> void:
 		printerr("SMOKE FAIL: UI is mirrored")
 		quit(1)
 		return
+	for i in 5:
+		await process_frame
+	# لا يخرج شيء من القائمة عن الشاشة
+	var view: Rect2 = main.get_viewport().get_visible_rect()
+	for node in main.menu.find_children("*", "Control", true, false) + main.discovery.panel.find_children("*", "Control", true, false):
+		if node.is_visible_in_tree() and not view.grow(1.0).encloses(node.get_global_rect()):
+			printerr("SMOKE FAIL: off screen ", node.get_class(), " ", node.get_global_rect())
+			quit(1)
+			return
+	print("layout ok")
 	# إعلان غرفة وهمية: يجب أن يظهر في القائمة
 	var beacon := PacketPeerUDP.new()
 	beacon.set_dest_address("127.0.0.1", 7778)

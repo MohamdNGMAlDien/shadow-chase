@@ -110,7 +110,8 @@ func _full(control: Control) -> void:
 func _corner_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.position = Vector2(24, 100)
+	button.offset_left = 24
+	button.offset_top = 100
 	button.custom_minimum_size = Vector2(200, 72)
 	Style.button(button, "card", 28)
 	button.visible = false

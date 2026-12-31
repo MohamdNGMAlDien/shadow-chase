@@ -23,7 +23,8 @@ var _send_in: float = 0.0
 
 func build(layer: CanvasLayer) -> void:
 	panel = VBoxContainer.new()
-	panel.position = Vector2(40, 290)
+	panel.offset_left = 40
+	panel.offset_top = 290
 	panel.custom_minimum_size = Vector2(340, 0)
 	panel.add_theme_constant_override("separation", 12)
 	layer.add_child(panel)

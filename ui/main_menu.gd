@@ -80,7 +80,8 @@ func _build_actions() -> void:
 func _build_profile() -> void:
 	var data: Dictionary = Profile.load_data()
 	var card := PanelContainer.new()
-	card.position = Vector2(40, 24)
+	card.offset_left = 40
+	card.offset_top = 24
 	card.custom_minimum_size = Vector2(340, 0)
 	card.add_theme_stylebox_override("panel", Style.box(Style.PANEL, 22, Style.BORDER, 2, 14))
 	add_child(card)
