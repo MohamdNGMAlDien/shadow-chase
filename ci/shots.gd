@@ -42,6 +42,9 @@ func _run() -> void:
 	main.hud.open(false)
 	main.game._finish.rpc("فاز الصياد!")
 	await _shot("5_results")
+	for id in [6, 7, 8, 9]:
+		main._spawn(id, true)
+		main.game.bots[id] = true
 	main.game.start_round.rpc(2, 0.1, {}, [2], 1, 5, 8, 0)
 	await _frames(60)
 	await _shot("6_victim")

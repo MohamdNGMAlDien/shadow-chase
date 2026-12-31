@@ -16,7 +16,7 @@ const LISTEN: String = "أنصت"
 # ---------- القائمة الرئيسية ----------
 const HOST: String = "إنشاء غرفة"
 const JOIN: String = "انضمام"
-const IP_HINT: String = "عنوان المضيف مثل 192.168.43.1"
+const IP_HINT: String = "عنوان المضيف"
 const TITLE: String = "مطاردة الظلال"
 const SUBTITLE: String = "اختبئ… فالظل يبحث عنك"
 const SOLO_VICTIM: String = "تدرّب كضحية"

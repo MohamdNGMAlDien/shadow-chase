@@ -70,6 +70,7 @@ func _ready() -> void:
 	add_child(rematch_button)
 
 	start_button = _corner_button(Texts.START)
+	Style.button(start_button, "primary", 28)
 	start_button.pressed.connect(func() -> void: start_pressed.emit())
 
 
@@ -87,15 +88,13 @@ func _process(_delta: float) -> void:
 	if menu.visible:
 		y = main.get_viewport().get_visible_rect().size.y - status.size.y - 12.0
 	status.position = Vector2((main.get_viewport().get_visible_rect().size.x - status.size.x) / 2.0, y)
-	# مع النتائج يصير زر الخروج في الأسفل
+	# أثناء اللعب يكون الخروج من القائمة، ومع النتائج يظهر زره في الأسفل
+	exit_button.visible = results.visible
 	var view: Vector2 = main.get_viewport().get_visible_rect().size
 	if results.visible:
 		var beside: float = 540.0 if rematch_button.visible else 140.0
 		exit_button.position = Vector2(view.x / 2.0 - beside, view.y - 116.0)
 		exit_button.size = Vector2(240, 86)
-	else:
-		exit_button.position = Vector2(24, 100)
-		exit_button.size = Vector2(200, 72)
 
 
 func show_results(data: Dictionary) -> void:

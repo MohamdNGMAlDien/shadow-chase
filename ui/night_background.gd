@@ -11,7 +11,7 @@ func _ready() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Style.NIGHT)
-	for star in [Vector2(0.07, 0.1), Vector2(0.33, 0.06), Vector2(0.45, 0.17), Vector2(0.59, 0.11), Vector2(0.86, 0.05)]:
+	for star in [Vector2(0.07, 0.1), Vector2(0.33, 0.06), Vector2(0.45, 0.17), Vector2(0.37, 0.36), Vector2(0.55, 0.05)]:
 		draw_circle(star * size, 2.5, Color("dfe4ff"))
 	var moon := Vector2(size.x * 0.47, 90)
 	draw_circle(moon, 40, Color("dfe4ff", 0.9))

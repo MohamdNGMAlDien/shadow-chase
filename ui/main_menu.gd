@@ -64,16 +64,17 @@ func _build_actions() -> void:
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	column.add_child(grid)
-	_button(grid, Texts.SOLO_VICTIM, "card", 26, 92).pressed.connect(func() -> void: solo_requested.emit(false))
+	# الشبكة تُملأ من اليسار، فالأول في القراءة العربية يضاف ثانياً
 	_button(grid, Texts.SOLO_HUNTER, "card", 26, 92).pressed.connect(func() -> void: solo_requested.emit(true))
-	var victims_button := _button(grid, Texts.BOT_VICTIMS % victim_count, "soft", 24, 66)
-	victims_button.pressed.connect(func() -> void:
-		victim_count = victim_count % Balance.MAX_VICTIMS + 1
-		victims_button.text = Texts.BOT_VICTIMS % victim_count)
+	_button(grid, Texts.SOLO_VICTIM, "card", 26, 92).pressed.connect(func() -> void: solo_requested.emit(false))
 	var rounds_button := _button(grid, _rounds_text(), "soft", 24, 66)
 	rounds_button.pressed.connect(func() -> void:
 		round_choice = (round_choice + 1) % Balance.ROUND_CHOICES.size()
 		rounds_button.text = _rounds_text())
+	var victims_button := _button(grid, Texts.BOT_VICTIMS % victim_count, "soft", 24, 66)
+	victims_button.pressed.connect(func() -> void:
+		victim_count = victim_count % Balance.MAX_VICTIMS + 1
+		victims_button.text = Texts.BOT_VICTIMS % victim_count)
 
 
 func _build_profile() -> void:
