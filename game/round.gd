@@ -320,6 +320,11 @@ func press(player) -> bool:
 
 # ---------- أدوات ----------
 
+# هل يرى الصياد هذا اللاعب؟ (game/vision.gd)
+func sees(hunter, player) -> bool:
+	return Vision.sees(main.get_world_3d().direct_space_state, hunter, player)
+
+
 func _catch_target(distance: float) -> int:
 	var hunter = _player(hunter_id)
 	if hunter == null:
