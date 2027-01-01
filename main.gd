@@ -19,6 +19,9 @@ const SensesScript = preload("res://ui/senses.gd")
 const HudScript = preload("res://ui/hud.gd")
 const Profile = preload("res://data/profile.gd")
 const FIRST_BOT_ID: int = 2
+const PresenceScript = preload("res://net/presence.gd")
+
+static var notice: String = ""       # رسالة تبقى بعد العودة للقائمة
 
 var names: Dictionary = {}           # أسماء اللاعبين حسب رقمهم
 var looks: Dictionary = {}           # أشكالهم المختارة حسب رقمهم
@@ -31,6 +34,7 @@ var senses: CanvasLayer
 var spectator: Node3D
 var discovery: Node
 var hud: CanvasLayer
+var presence: CanvasLayer
 # اختصارات لأجزاء الشاشة
 var touch: Control
 var peek: Control
@@ -69,8 +73,15 @@ func _ready() -> void:
 	hud = HudScript.new()
 	hud.main = self
 	add_child(hud)
+	presence = PresenceScript.new()
+	presence.name = "Presence"
+	presence.main = self
+	add_child(presence)
+	if notice != "":
+		screen.status.show_message(notice)
+		notice = ""
 	multiplayer.peer_connected.connect(_on_peer_joined)
-	multiplayer.peer_disconnected.connect(_despawn)
+	multiplayer.peer_disconnected.connect(_on_peer_left)
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(_on_failed)
 	multiplayer.server_disconnected.connect(_on_server_left)
@@ -209,6 +220,7 @@ func _join() -> void:
 
 func _on_connected() -> void:
 	screen.status.show_message(Texts.CONNECTED)
+	Transport.patient(multiplayer, 1)
 	_start_game()
 
 
@@ -220,6 +232,7 @@ func _on_failed() -> void:
 
 func _on_server_left() -> void:
 	multiplayer.multiplayer_peer = Transport.offline()
+	notice = Texts.HOST_LEFT
 	get_tree().reload_current_scene()
 
 
@@ -264,10 +277,23 @@ func _despawn(id: int) -> void:
 		if index != -1:
 			hideouts.set_occupant.rpc(index, 0)
 	if players.has_node(str(id)):
-		players.get_node(str(id)).queue_free()
+		var player: Node = players.get_node(str(id))
+		players.remove_child(player)
+		player.queue_free()
+
+
+func _on_peer_left(id: int) -> void:
+	if players.has_node(str(id)):
+		var text: String = Texts.PLAYER_LEFT % name_of(id)
+		game.player_left(id)
+		_despawn(id)
+		if not game.active or game.over:
+			screen.status.show_message(text)
 
 
 func _on_peer_joined(id: int) -> void:
+	if multiplayer.is_server():
+		Transport.patient(multiplayer, id)
 	_spawn(id)
 	if touch.visible:
 		var data: Dictionary = Profile.load_data()

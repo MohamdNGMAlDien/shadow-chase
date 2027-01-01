@@ -25,6 +25,13 @@ static func join(address: String) -> MultiplayerPeer:
 	return peer
 
 
+# مهلة أطول قبل اعتبار الطرف منقطعاً، فتحتمل اللعبة مكالمة قصيرة
+static func patient(api: MultiplayerAPI, id: int) -> void:
+	var peer = api.multiplayer_peer
+	if peer is ENetMultiplayerPeer and peer.get_peer(id) != null:
+		peer.get_peer(id).set_timeout(32, Balance.DROP_MIN_MS, Balance.DROP_MAX_MS)
+
+
 static func is_hosting(api: MultiplayerAPI) -> bool:
 	return api.multiplayer_peer is ENetMultiplayerPeer and api.is_server()
 

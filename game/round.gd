@@ -87,6 +87,17 @@ func _say(text: String, seconds: float = 2.0) -> void:
 	message_left = seconds
 
 
+# لاعب غادر وسط الجولة: لا يُحسب على الصياد من خرج قبل أن ينتهي أمره
+func player_left(id: int) -> void:
+	if not active or over:
+		return
+	_say(Texts.PLAYER_LEFT % main.name_of(id), 2.5)
+	if id != hunter_id and not is_done(id):
+		victim_total -= 1
+	if pending_victim == id:
+		pending_victim = 0
+
+
 # تنظيف كل ما خلّفته الجولة السابقة، عند جميع الأجهزة
 func _reset() -> void:
 	for node in keys + items + [my_zone]:
@@ -165,8 +176,9 @@ func _process(delta: float) -> void:
 	if not active:
 		return
 	message_left -= delta
-	dodge_left = maxf(dodge_left - delta, 0.0)
-	if not over:
+	if not main.presence.paused:
+		dodge_left = maxf(dodge_left - delta, 0.0)
+	if not over and not main.presence.paused:
 		if wait_left > 0.0:
 			wait_left -= delta
 		else:
@@ -590,6 +602,8 @@ func _check_end() -> void:
 
 func _result_text() -> String:
 	var victims: Array = _victims()
+	if victims.is_empty():
+		return Texts.VICTIMS_LEFT
 	var survivors: int = 0
 	for id in victims:
 		if safe.has(id):
