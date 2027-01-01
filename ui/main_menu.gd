@@ -3,6 +3,7 @@ extends Control
 
 signal host_requested
 signal join_requested
+signal learn_requested
 signal solo_requested(as_hunter: bool)
 
 const Balance = preload("res://config/balance.gd")
@@ -81,6 +82,7 @@ func _build_actions() -> void:
 	victims_button.pressed.connect(func() -> void:
 		victim_count = victim_count % Balance.MAX_VICTIMS + 1
 		victims_button.text = Texts.BOT_VICTIMS % victim_count)
+	_button(column, Texts.LEARN, "outline", 26, 66).pressed.connect(func() -> void: learn_requested.emit())
 
 
 func _build_profile() -> void:

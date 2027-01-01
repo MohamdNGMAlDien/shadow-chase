@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_scores()
 	_maps()
 	_doors()
+	_keys()
 	_profile()
 	if _failed == 0:
 		print("TESTS OK")
@@ -26,6 +27,19 @@ func _check(name: String, got, want) -> void:
 	if got != want:
 		_failed += 1
 		printerr("TEST FAIL: ", name, " got ", got, " want ", want)
+
+
+# المفتاح على الأرض: لا يجوز أن يقع تحت صندوق أو أثاث
+func _keys() -> void:
+	for map in Maps.ALL:
+		for key in map["key_points"]:
+			for cover in map["covers"]:
+				var inside: bool = absf(key.x - cover[0].x) < cover[1].x / 2.0 and absf(key.z - cover[0].z) < cover[1].z / 2.0
+				_check(map["name"] + " key under cover " + str(key), inside, false)
+			for prop in map["props"]:
+				if prop[3] is Vector3:
+					var under: bool = absf(key.x - prop[1].x) < prop[3].x / 2.0 and absf(key.z - prop[1].z) < prop[3].z / 2.0
+					_check(map["name"] + " key under prop " + str(key), under, false)
 
 
 func _profile() -> void:

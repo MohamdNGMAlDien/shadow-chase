@@ -3,7 +3,7 @@ extends Node3D
 # لا تُتابَع الضحية المختبئة، حتى لا يعرف المتابع مخبأها
 
 const Texts = preload("res://config/texts.gd")
-const DELAY: float = 2.0    # ليرى اللاعب ما حدث له أولاً
+const DELAY: float = 2.8    # ليرى اللاعب ما حدث له أولاً، وحركة النصر
 
 var main
 var target: Node3D = null

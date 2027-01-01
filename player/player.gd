@@ -16,6 +16,7 @@ var hidden_in: Node3D = null
 var body_shape: CollisionShape3D
 var follow_camera: Camera3D
 var character: Node3D
+var _celebration: int = 0
 var looks: Dictionary = {}          # ما اختاره صاحب اللاعب: {"victim": .., "hunter": ..}
 var animator: AnimationPlayer
 var _last_position: Vector3
@@ -221,6 +222,8 @@ func reset_role() -> void:
 	is_hunter = false
 	is_caught = false
 	is_safe = false
+	_celebration += 1
+	model.position.y = 0.0
 	is_crouching = false
 	hidden_in = null
 	_frozen_until = 0
@@ -264,9 +267,24 @@ func set_caught() -> void:
 	act("Death_A", 1.0)
 
 
+# النجاة: يلتفت للكاميرا ويقفز فرحاً رافعاً يديه، ثم يختفي
 func set_safe() -> void:
 	is_safe = true
-	model.visible = false
+	_celebration += 1
+	var number: int = _celebration
+	if is_local() and pivot != null:
+		model.rotation.y = pivot.rotation.y + PI
+	act("Cheer", 2.4)
+	var tween := create_tween()
+	for hop in 3:
+		tween.tween_property(model, "position:y", 0.5, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(model, "position:y", 0.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		if hop == 1:
+			tween.tween_callback(act.bind("Cheer", 1.2))
+	tween.tween_interval(0.9)
+	tween.tween_callback(func() -> void:
+		if number == _celebration:
+			model.visible = false)
 	body_shape.set_deferred("disabled", true)
 	velocity = Vector3.ZERO
 

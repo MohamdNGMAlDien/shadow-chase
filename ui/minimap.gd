@@ -33,6 +33,9 @@ func _draw() -> void:
 	var frame := Rect2(corner - Vector2(14, 14), _plan.size * cell + Vector2(28, 28))
 	draw_style_box(Style.box(Color(Style.NIGHT, 0.9), 20, Style.BORDER, 2), frame)
 	_draw_rooms(world, origin, cell)
+	if main.tutorial.target != null:
+		var goal: Vector2 = origin + Vector2(main.tutorial.target.x, main.tutorial.target.z) * cell
+		draw_arc(goal, 9.0, 0, TAU, 20, Style.LAMP, 3.0, true)
 	var me: int = multiplayer.get_unique_id()
 	var hunting: bool = me == game.hunter_id
 	var listening: bool = game.listen_in >= 0.0 or game.reveal_left > 0.0

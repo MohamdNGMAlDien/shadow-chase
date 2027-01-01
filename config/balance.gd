@@ -45,6 +45,9 @@ const LISTEN_FIRST: float = 10.0   # أول إنصات في الجولة
 const LISTEN_WARNING: float = 1.5  # مهلة للضحايا قبل ظهورهم، والصياد ثابت
 const LISTEN_SHOW: float = 2.0
 
+const TRAINING_REWARD: int = 20    # عملات أول إتمام لكل تدريب
+const ZONE_HALF := Vector2(0.9, 0.7)   # نصف مستطيل المنطقة الآمنة
+
 # ---------- الأغراض والمناطق ----------
 const MIN_ITEMS: int = 6
 const GOLDEN_CHANCE: float = 0.25

@@ -10,6 +10,62 @@ func _initialize() -> void:
 	_run()
 
 
+# يمر بخطوات التدريب كلها بمحاكاة ما يفعله اللاعب
+func _training(role: String) -> bool:
+	var main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	var tutorial = main.tutorial
+	tutorial.start(role)
+	var game = main.game
+	var me = main.players.get_node("1")
+	var seen: int = -1
+	var frames: int = 0
+	while tutorial.step >= 0 and frames < 20000:
+		await physics_frame
+		frames += 1
+		var step: int = tutorial.step
+		if step < 0:
+			break
+		if step != seen:
+			seen = step
+			print("training ", role, " step ", step)
+		var target = tutorial.target
+		if role == "victim":
+			if step == 0 or step == 1:
+				me.is_crouching = step == 1
+				me.position.z -= 0.02
+			elif step == 2 and target != null:
+				me.is_crouching = false
+				me.position = target + Vector3(0, 0.1, 0)
+				main.hideouts.request_hide.rpc_id(1, tutorial._nearest_spot())
+			elif step == 3:
+				main.hideouts.request_leave.rpc_id(1)
+			elif step == 4 and game.dodge_left > 0.0:
+				game.press(me)
+			elif (step == 5 or step == 6) and target != null:
+				me.position = target + Vector3(0, 0.1, 0)
+		else:
+			if (step == 0 or step == 2) and target != null:
+				me.position = target + Vector3(0, 0.1, 1.2)
+				me.pivot.rotation.y = 0.0
+				me.model.rotation.y = 0.0
+				if step == 2:
+					game.press(me)
+			elif step == 1:
+				game.listen()
+			elif step == 3 and target != null:
+				me.position = target + Vector3(0, 0.1, 0)
+				game.press(me)
+	var ok: bool = tutorial.step < 0
+	if not ok:
+		printerr("SMOKE FAIL: training ", role, " stuck at ", tutorial.step)
+	main.queue_free()
+	for i in 5:
+		await process_frame
+	return ok
+
+
 # يفتح كل صفحة، ويتأكد أنها داخل الشاشة، ويجرب الشراء
 func _pages(main, view: Rect2) -> void:
 	var data: Dictionary = Profile.load_data()
@@ -45,6 +101,11 @@ func _pages(main, view: Rect2) -> void:
 
 func _run() -> void:
 	TranslationServer.set_locale("ar")   # كهاتف لغته عربية
+	for role in ["victim", "hunter"]:
+		if not await _training(role):
+			quit(1)
+			return
+	print("training ok")
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame

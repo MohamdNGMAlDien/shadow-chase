@@ -60,6 +60,7 @@ var match_over: bool = false
 var map_index: int = 0
 var catches: int = 0
 var awarded: bool = false
+var training: bool = false           # جولة «تعلّم اللعب»: يقودها game/tutorial.gd
 var listen_cooldown: float = 0.0
 var listen_in: float = -1.0
 var reveal_left: float = 0.0
@@ -189,15 +190,22 @@ func _process(delta: float) -> void:
 				_start_final()
 		if multiplayer.is_server():
 			_host_update(delta)
-	for key in keys + items:
+	for item in items:
+		if item != null:
+			item.rotate_y(delta * 2.0)
+	# لمعة المفتاح وتنفس المنطقة الآمنة
+	var seconds: float = Time.get_ticks_msec() / 1000.0
+	for key in keys:
 		if key != null:
-			key.rotate_y(delta * 2.0)
+			key.get_node("Glint").visible = fmod(seconds + key.position.x, 2.8) < 0.16
+	if my_zone != null:
+		my_zone.get_meta("haze").albedo_color.a = 0.12 + 0.1 * (0.5 + 0.5 * sin(seconds * 3.0))
 	_update_status()
 
 
 func _update_status() -> void:
 	var pill = main.screen.status
-	if over:
+	if over or training:
 		pill.show_message("")       # النتيجة في لوحة النتائج
 		return
 	var id: int = _local_id()
@@ -229,14 +237,19 @@ func _host_update(delta: float) -> void:
 		if pending_victim != 0 and pending_left <= 0.0:
 			var victim: int = pending_victim
 			pending_victim = 0
-			_caught.rpc(victim)
+			if training and victim == _local_id():
+				main.tutorial.missed()
+			else:
+				_caught.rpc(victim)
+	elif training:
+		time_left = round_length
 	elif time_left <= 0.0:
 		_finish.rpc(Texts.TIME_UP % _result_text())
 	if not over:
 		_update_goals()
-	if not over:
+	if not over and not training:
 		_check_end()
-	if not bots.is_empty() and not over:
+	if not bots.is_empty() and not over and not training:
 		bot_ai.update()
 
 
@@ -533,6 +546,8 @@ func _victims() -> Array:
 
 # المضيف: توزيع المفاتيح ثم مراقبة التقاطها والوصول للمناطق
 func _update_goals() -> void:
+	if training and not keys_spawned:
+		return
 	if not keys_spawned:
 		if wait_left > 0.0 or time_left > round_length - Balance.KEY_DELAY:
 			return
@@ -570,7 +585,7 @@ func _update_goals() -> void:
 					if not bots.has(id):
 						_show_zone.rpc_id(id, zones[id])
 					break
-		elif _flat_distance(player.position, zones[id]) < Balance.PICK_DISTANCE:
+		elif absf(player.position.x - zones[id].x) < Balance.ZONE_HALF.x and absf(player.position.z - zones[id].z) < Balance.ZONE_HALF.y:
 			_reached_safety.rpc(id)
 
 
@@ -589,6 +604,8 @@ func _assign_zone(id: int, from: Vector3) -> void:
 			best = steps
 			farthest = point
 	zones[id] = far_enough.pick_random() if far_enough.size() > 0 else farthest
+	if training:     # في التدريب منطقة قريبة
+		zones[id] = main.tutorial._near_point(main.world.data["zone_points"], 4.0)
 
 
 func _check_end() -> void:
@@ -665,7 +682,7 @@ func _score(id: int) -> Dictionary:
 # حفظ نقاطي في ملفي الشخصي
 func award() -> void:
 	var id: int = _local_id()
-	if awarded or not active or _player(id) == null:
+	if training or awarded or not active or _player(id) == null:
 		return
 	awarded = true
 	var score: Dictionary = _score(id)
@@ -729,6 +746,7 @@ func _spawn_keys(points: Array) -> void:
 	for point in points:
 		var key: Node3D = Markers.make_key()
 		key.position = point
+		key.rotation.y = point.x * 1.7 + point.z * 2.3     # الاتجاه نفسه عند الجميع
 		key.visible = _local_id() != hunter_id
 		main.add_child(key)
 		keys.append(key)

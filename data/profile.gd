@@ -11,6 +11,7 @@ const DEFAULTS: Dictionary = {
 	"golden": 0, "matches": 0, "wins": 0,
 	"owned": [], "look_victim": "", "look_hunter": "",   # "" يعني الشكل الافتراضي
 	"collection": {},
+	"training_done": [],
 }
 
 

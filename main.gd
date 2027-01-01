@@ -20,6 +20,7 @@ const HudScript = preload("res://ui/hud.gd")
 const Profile = preload("res://data/profile.gd")
 const FIRST_BOT_ID: int = 2
 const PresenceScript = preload("res://net/presence.gd")
+const TutorialScript = preload("res://game/tutorial.gd")
 
 static var notice: String = ""       # رسالة تبقى بعد العودة للقائمة
 
@@ -35,6 +36,7 @@ var spectator: Node3D
 var discovery: Node
 var hud: CanvasLayer
 var presence: CanvasLayer
+var tutorial: CanvasLayer
 # اختصارات لأجزاء الشاشة
 var touch: Control
 var peek: Control
@@ -77,6 +79,10 @@ func _ready() -> void:
 	presence.name = "Presence"
 	presence.main = self
 	add_child(presence)
+	tutorial = TutorialScript.new()
+	tutorial.name = "Tutorial"
+	tutorial.main = self
+	add_child(tutorial)
 	if notice != "":
 		screen.status.show_message(notice)
 		notice = ""
@@ -121,6 +127,7 @@ func _build_screen() -> void:
 	menu.host_requested.connect(_host)
 	menu.join_requested.connect(_join)
 	menu.solo_requested.connect(_solo)
+	menu.learn_requested.connect(func() -> void: tutorial.open())
 	screen.exit_pressed.connect(_leave_game)
 	screen.rematch_pressed.connect(_rematch)
 	screen.start_pressed.connect(_start_chase)
@@ -142,6 +149,17 @@ func _solo(as_hunter: bool) -> void:
 	screen.exit_button.visible = true
 	var first: int = 1 if as_hunter else FIRST_BOT_ID
 	_start_round(first, Balance.HIDE_SECONDS_SOLO, {}, [first], randi() % Maps.ALL.size(), menu.victim_count, menu.round_limit())
+
+
+# جولة تدريب على خريطة البيت، بلا وقت ولا خسارة
+func begin_training(bot_ids: Array, hunter: int) -> void:
+	multiplayer.multiplayer_peer = Transport.offline()
+	_start_game()
+	for id in bot_ids:
+		_spawn(id, true)
+		game.bots[id] = true
+	game.training = true
+	_start_round(hunter, 0.0, {}, [hunter], 0, maxi(bot_ids.size(), 1), 0)
 
 
 # في اللعب الجماعي: المضيف هو الصياد الأول
