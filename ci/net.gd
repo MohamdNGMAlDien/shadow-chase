@@ -97,6 +97,7 @@ func _run(hosting: bool) -> void:
 # يغلق الاتصال ويبدأ اللعبة من جديد، كمن خرج وعاد
 func _drop() -> void:
 	main.multiplayer.multiplayer_peer.close()
+	main.multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	main.queue_free()
 	for i in 5:
 		await process_frame
