@@ -361,7 +361,7 @@ func _process(_delta: float) -> void:
 	if player.is_hunter:
 		touch.set_crouch(game.listen_text() if game.active and not game.over and game.wait_left <= 0.0 else "")
 	elif game.active and not game.over and game.is_done(id):
-		touch.set_crouch(Texts.NEXT)
+		touch.set_crouch("" if game.training else Texts.NEXT)
 	elif player.hidden_in != null or game.over:
 		touch.set_crouch("")
 	else:

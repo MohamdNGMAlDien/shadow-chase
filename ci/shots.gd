@@ -114,7 +114,9 @@ func _look_at(game_main, me, target: Vector3) -> void:
 			room = free
 			best = direction
 	me.position = target + best * minf(room - 0.4, 1.8) + Vector3(0, 0.1, 0)
-	me.pivot.rotation = Vector3(-0.65, atan2(best.x, best.z), 0)
+	var yaw: float = atan2(best.x, best.z)
+	me.position += Vector3(cos(yaw), 0, -sin(yaw)) * 0.8     # جانباً حتى لا يحجب الهدف
+	me.pivot.rotation = Vector3(-0.65, yaw, 0)
 
 
 # منظر ثابت من داخل الخريطة
