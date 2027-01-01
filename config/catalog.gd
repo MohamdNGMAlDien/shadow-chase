@@ -1,17 +1,17 @@
 extends RefCounted
 # كل ما يُجمع أو يُشترى أو يُنجز. إضافة عنصر جديد تكون هنا فقط
-# الألوان فاتحة عمداً: لا شخصية أغمق من غيرها، فلا يُشترى تفوق في الاختباء
+# wash: لون الثياب، والأبيض يعني الأصلي. الألوان فاتحة عمداً: لا شخصية أغمق من غيرها، فلا يُشترى تفوق في الاختباء
 
 const LOOKS: Array = [
 	# role: ضحية victim أو صياد hunter
-	{"id": "rogue", "role": "victim", "name": "المقنّع", "model": "Rogue_Hooded", "tint": Color(1, 1, 1), "price": 0},
-	{"id": "mage", "role": "victim", "name": "الساحر", "model": "Mage", "tint": Color(1, 1, 1), "price": 0},
-	{"id": "rogue_rose", "role": "victim", "name": "المقنّع الوردي", "model": "Rogue_Hooded", "tint": Color(1.25, 0.75, 1.0), "price": 40},
-	{"id": "mage_sea", "role": "victim", "name": "ساحر البحر", "model": "Mage", "tint": Color(0.7, 1.1, 1.3), "price": 60},
-	{"id": "rogue_gold", "role": "victim", "name": "المقنّع الذهبي", "model": "Rogue_Hooded", "tint": Color(1.4, 1.1, 0.55), "price": 150},
-	{"id": "barbarian", "role": "hunter", "name": "المطارد", "model": "Barbarian", "tint": Color(1, 1, 1), "price": 0},
-	{"id": "barbarian_red", "role": "hunter", "name": "المطارد الأحمر", "model": "Barbarian", "tint": Color(1.4, 0.7, 0.7), "price": 80},
-	{"id": "barbarian_frost", "role": "hunter", "name": "مطارد الجليد", "model": "Barbarian", "tint": Color(0.75, 1.05, 1.4), "price": 120},
+	{"id": "rogue", "role": "victim", "name": "المقنّع", "model": "Rogue_Hooded", "wash": Color.WHITE, "price": 0},
+	{"id": "mage", "role": "victim", "name": "الساحر", "model": "Mage", "wash": Color.WHITE, "price": 0},
+	{"id": "rogue_rose", "role": "victim", "name": "المقنّع الوردي", "model": "Rogue_Hooded", "wash": Color(1.0, 0.45, 0.72), "price": 40},
+	{"id": "mage_sea", "role": "victim", "name": "ساحر البحر", "model": "Mage", "wash": Color(0.25, 0.75, 0.9), "price": 60},
+	{"id": "rogue_gold", "role": "victim", "name": "المقنّع الذهبي", "model": "Rogue_Hooded", "wash": Color(1.0, 0.78, 0.22), "price": 150},
+	{"id": "barbarian", "role": "hunter", "name": "المطارد", "model": "Barbarian", "wash": Color.WHITE, "price": 0},
+	{"id": "barbarian_red", "role": "hunter", "name": "المطارد الأحمر", "model": "Barbarian", "wash": Color(0.9, 0.25, 0.22), "price": 80},
+	{"id": "barbarian_frost", "role": "hunter", "name": "مطارد الجليد", "model": "Barbarian", "wash": Color(0.55, 0.8, 1.0), "price": 120},
 ]
 
 # ما يُلتقط أثناء اللعب ويظهر في المخزن. rare: يظهر أحدها أحياناً بدل غرض عادي

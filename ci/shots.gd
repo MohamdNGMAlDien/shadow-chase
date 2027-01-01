@@ -38,6 +38,12 @@ func _run() -> void:
 		main.menu.open_page(load("res://ui/" + entry[0] + ".gd"))
 		await _frames(30)
 		await _shot(entry[1])
+		if entry[0] == "store_page":
+			for id in ["rogue_rose", "rogue_gold", "mage_sea", "barbarian_red", "barbarian_frost"]:
+				main.menu.page._selected = id
+				main.menu.page.refresh()
+				await _frames(20)
+				await _shot("15_" + id)
 		main.menu.close_page()
 		await _frames(3)
 	main.menu.victim_count = 4
