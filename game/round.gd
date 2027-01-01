@@ -533,18 +533,17 @@ func _victims() -> Array:
 
 # المضيف: توزيع المفاتيح ثم مراقبة التقاطها والوصول للمناطق
 func _update_goals() -> void:
-	if wait_left <= 0.0 and not items_spawned:
-		items_spawned = true
-		var spots: Array = main.world.data["item_points"].duplicate()
-		spots.shuffle()
-		# أغراض أكثر كلما كثر الضحايا
-		var count: int = Balance.item_count(victim_total, spots.size())
-		var golden: int = randi() % count if randf() < Balance.GOLDEN_CHANCE else -1
-		_spawn_items.rpc(spots.slice(0, count), golden, Catalog.rare_ids().pick_random())
 	if not keys_spawned:
 		if wait_left > 0.0 or time_left > round_length - Balance.KEY_DELAY:
 			return
 		keys_spawned = true
+		# القطع تظهر مع المفاتيح، حين يصير أخذها ممكناً. أكثر كلما كثر الضحايا
+		items_spawned = true
+		var spots: Array = main.world.data["item_points"].duplicate()
+		spots.shuffle()
+		var count: int = Balance.item_count(victim_total, spots.size())
+		var golden: int = randi() % count if randf() < Balance.GOLDEN_CHANCE else -1
+		_spawn_items.rpc(spots.slice(0, count), golden, Catalog.rare_ids().pick_random())
 		var key_points: Array = main.world.data["key_points"].duplicate()
 		key_points.shuffle()
 		var victims: Array = _victims()
