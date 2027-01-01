@@ -3,15 +3,27 @@ extends RefCounted
 # spots: [النوع، المكان، الاتجاه] ويُختار منها spot_count كل جولة
 # covers: [المكان، الحجم] ويُختار منها cover_count كل جولة
 # props: [النموذج، المكان، التدوير، حجم الحاجز أو صفر]
+# areas: [المستطيل، نوع الأرض، لون الغرفة، اسمها على الخريطة المصغرة]
+# windows: [المكان على وجه الجدار، اتجاهه إلى داخل الغرفة]
 
 const HOUSE: Dictionary = {
 	"name": "البيت",
 	"width": 30, "depth": 28,
 	"start": Vector3(14.5, 0, 23),
 	"areas": [
-		[Rect2i(13, 4, 3, 22), "wood"], [Rect2i(16, 4, 11, 3), "wood"],
-		[Rect2i(4, 17, 8, 7), "carpet"], [Rect2i(17, 17, 9, 8), "dark"],
-		[Rect2i(4, 7, 8, 8), "tiles"], [Rect2i(17, 8, 8, 7), "stone"],
+		[Rect2i(13, 4, 3, 22), "wood", Color(0.66, 0.5, 0.3), ""], [Rect2i(16, 4, 11, 3), "wood", Color(0.66, 0.5, 0.3), ""],
+		[Rect2i(4, 17, 8, 7), "carpet", Color(0.66, 0.36, 0.56), "النوم"], [Rect2i(17, 17, 9, 8), "dark", Color(0.3, 0.58, 0.44), "الصالة"],
+		[Rect2i(4, 7, 8, 8), "tiles", Color(0.3, 0.6, 0.72), "المطبخ"], [Rect2i(17, 8, 8, 7), "stone", Color(0.74, 0.46, 0.22), "المخزن"],
+	],
+	"style": "house",
+	"wall": Color(0.6, 0.52, 0.46),
+	"ceiling": Color(0.24, 0.19, 0.18),
+	"ambient": Color(0.52, 0.45, 0.66),
+	"lamp": Color(1.0, 0.8, 0.52),
+	"windows": [
+		[Vector3(4, 1.7, 18.6), Vector3(1, 0, 0)], [Vector3(4, 1.7, 10), Vector3(1, 0, 0)],
+		[Vector3(19.5, 1.7, 25), Vector3(0, 0, -1)], [Vector3(26, 1.7, 21.5), Vector3(-1, 0, 0)],
+		[Vector3(25, 1.7, 11.3), Vector3(-1, 0, 0)], [Vector3(14.5, 1.7, 26), Vector3(0, 0, -1)],
 	],
 	"doors": [Rect2i(12, 19, 1, 2), Rect2i(16, 21, 1, 2), Rect2i(12, 10, 1, 2), Rect2i(20, 7, 2, 1)],
 	"lamps": [Vector2(14.5, 22), Vector2(14.5, 14), Vector2(14.5, 5.5), Vector2(23, 5.5), Vector2(8, 20), Vector2(21, 21), Vector2(8, 11), Vector2(21, 11)],
@@ -65,12 +77,17 @@ const WAREHOUSE: Dictionary = {
 	"width": 34, "depth": 28,
 	"start": Vector3(17, 0, 23.5),
 	"areas": [
-		[Rect2i(10, 8, 14, 13), "stone"],   # القاعة الوسطى
-		[Rect2i(3, 3, 28, 3), "wood"],      # الممر الشمالي
-		[Rect2i(10, 22, 14, 3), "wood"],    # الممر الجنوبي
-		[Rect2i(2, 8, 7, 9), "tiles"], [Rect2i(25, 8, 7, 9), "dark"],
-		[Rect2i(2, 18, 7, 9), "carpet"], [Rect2i(25, 18, 7, 9), "tiles"],
+		[Rect2i(10, 8, 14, 13), "concrete", Color(0.42, 0.52, 0.6), "القاعة"],   # القاعة الوسطى
+		[Rect2i(3, 3, 28, 3), "plate", Color(0.5, 0.5, 0.55), ""],      # الممر الشمالي
+		[Rect2i(10, 22, 14, 3), "plate", Color(0.5, 0.5, 0.55), ""],    # الممر الجنوبي
+		[Rect2i(2, 8, 7, 9), "concrete", Color(0.74, 0.3, 0.26), "أ"], [Rect2i(25, 8, 7, 9), "concrete", Color(0.24, 0.5, 0.76), "ب"],
+		[Rect2i(2, 18, 7, 9), "concrete", Color(0.3, 0.62, 0.36), "ج"], [Rect2i(25, 18, 7, 9), "concrete", Color(0.8, 0.62, 0.18), "د"],
 	],
+	"style": "warehouse",
+	"wall": Color(0.4, 0.46, 0.52),
+	"ceiling": Color(0.13, 0.15, 0.19),
+	"ambient": Color(0.4, 0.52, 0.68),
+	"lamp": Color(0.86, 0.93, 1.0),
 	"doors": [
 		Rect2i(12, 6, 2, 2), Rect2i(20, 6, 2, 2), Rect2i(5, 6, 2, 2), Rect2i(27, 6, 2, 2),
 		Rect2i(9, 11, 1, 2), Rect2i(24, 11, 1, 2), Rect2i(16, 21, 2, 1), Rect2i(9, 22, 1, 2), Rect2i(24, 22, 1, 2),

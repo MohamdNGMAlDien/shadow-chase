@@ -119,8 +119,7 @@ func _reset() -> void:
 		spot.occupant = 0
 	for player in main.players.get_children():
 		player.reset_role()
-	for lamp in main.world.lamps:
-		lamp.light_color = Color(1.0, 0.82, 0.55)
+	main.world.tint_lamps(main.world.lamp_color)
 	main.peek.show_kind("")
 	main.screen.new_round(not bots.is_empty())
 
@@ -603,8 +602,7 @@ func _result_text() -> String:
 # آخر 30 ثانية: إنذار وإضاءة حمراء
 func _start_final() -> void:
 	final_phase = true
-	for lamp in main.world.lamps:
-		lamp.light_color = Color(1.0, 0.1, 0.1)
+	main.world.tint_lamps(Color(1.0, 0.1, 0.1))
 	main.senses.sting.play()
 	_say(Texts.FINAL_PHASE, 2.5)
 

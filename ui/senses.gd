@@ -189,3 +189,5 @@ func _set_darkness(dark: bool) -> void:
 	main.world.environment.ambient_light_energy = 0.05 if dark else 0.45
 	for lamp in main.world.lamps:
 		lamp.light_energy = 0.08 if dark else 0.75
+	if main.world.decor != null:
+		main.world.decor.set_dark(dark)

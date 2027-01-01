@@ -51,4 +51,25 @@ func _run() -> void:
 	await _shot("6_victim")
 	main.game._finish.rpc("انتهت الجولة: نجا 5 من 8")
 	await _shot("7_results_many")
+	await _view(0, Vector3(23, 0, 24), PI * 0.2, "8_house_lounge")
+	await _view(0, Vector3(14.5, 0, 24), 0.0, "9_house_corridor")
+	await _view(1, Vector3(17, 0, 20), 0.0, "10_warehouse_hall")
+	await _view(1, Vector3(6, 0, 16), 0.0, "11_warehouse_room")
 	quit()
+
+
+# منظر ثابت من داخل الخريطة
+func _view(map: int, from: Vector3, yaw: float, name: String) -> void:
+	main.game.start_round.rpc(1, 0.0, {}, [1], map, 5, 4, 0)
+	await _frames(10)
+	main.game.wait_left = 0.0
+	main.hud.open(false)
+	var camera := Camera3D.new()
+	camera.fov = 75.0
+	camera.position = from + Vector3(0, 1.9, 0)
+	camera.rotation = Vector3(-0.22, yaw, 0)
+	main.add_child(camera)
+	camera.make_current()
+	await _frames(30)
+	await _shot(name)
+	camera.queue_free()

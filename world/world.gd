@@ -4,6 +4,7 @@ extends Node3D
 const WALL_HEIGHT: float = 3.0
 const PROP_SCALE: float = 0.65
 const Maps = preload("res://world/maps.gd")
+const Decor = preload("res://world/decor.gd")
 
 var grid := AStarGrid2D.new()
 var lamps: Array = []
@@ -13,6 +14,11 @@ var width: int = 30
 var depth: int = 28
 var areas: Array = []               # أرضيات الغرف وفتحات الأبواب
 var spot_list: Array = []           # مخابئ هذه الجولة
+var cover_list: Array = []          # سواتر هذه الجولة
+var edges: Array = []               # حواف الجدران: [من، إلى، رقم الغرفة، اتجاه الداخل]
+var lamp_color := Color(1.0, 0.82, 0.55)
+var decor
+var version: int = 0                # يزيد مع كل بناء لتعيد الخريطة المصغرة رسمها
 var _materials: Dictionary = {}
 
 
@@ -28,6 +34,10 @@ func build(map_index: int, variation: int, victims: int) -> void:
 	areas = data["areas"].duplicate()
 	for door in data["doors"]:
 		areas.append([door, "wood"])
+	lamp_color = data["lamp"]
+	if environment != null:
+		environment.ambient_light_color = data["ambient"]
+	version += 1
 
 	grid.region = Rect2i(0, 0, width, depth)
 	grid.cell_size = Vector2(1, 1)
@@ -43,6 +53,10 @@ func build(map_index: int, variation: int, victims: int) -> void:
 		_box(Vector3(rect.size.x, 0.2, rect.size.y), center + Vector3(0, -0.1, 0), _materials[area[1]])
 		_box(Vector3(rect.size.x, 0.2, rect.size.y), center + Vector3(0, WALL_HEIGHT + 0.1, 0), _materials["ceiling"])
 	_build_walls()
+	_find_edges()
+	decor = Decor.new()
+	add_child(decor)
+	decor.begin(self)
 
 	for item in data["props"]:
 		_prop(item[0], item[1], item[2], item[3])
@@ -50,7 +64,8 @@ func build(map_index: int, variation: int, victims: int) -> void:
 	random.seed = variation
 	# مخابئ وسواتر أكثر كلما كثر الضحايا
 	var extra: int = 4 if victims >= 6 else (2 if victims >= 4 else 0)
-	for cover in _pick(data["covers"], data["cover_count"] + extra, random):
+	cover_list = _pick(data["covers"], data["cover_count"] + extra, random)
+	for cover in cover_list:
 		_cover(cover[0], cover[1])
 	spot_list = _pick(data["spots"], data["spot_count"] + extra, random)
 
@@ -59,9 +74,42 @@ func build(map_index: int, variation: int, victims: int) -> void:
 		lamp.position = Vector3(pos.x, 2.7, pos.y)
 		lamp.omni_range = 6.5
 		lamp.light_energy = 0.75
-		lamp.light_color = Color(1.0, 0.82, 0.55)
+		lamp.light_color = lamp_color
 		add_child(lamp)
 		lamps.append(lamp)
+	decor.build()
+	decor.finish()
+
+
+func tint_lamps(color: Color) -> void:
+	for lamp in lamps:
+		lamp.light_color = color
+	if decor != null:
+		decor.tint(color)
+		decor.set_dark(false)
+
+
+func room_color(index: int) -> Color:
+	return areas[index][2] if areas[index].size() > 2 else Color(0.66, 0.5, 0.3)
+
+
+func _find_edges() -> void:
+	edges.clear()
+	var done: Dictionary = {}
+	for index in areas.size():
+		var rect: Rect2i = areas[index][0]
+		for x in range(rect.position.x, rect.end.x):
+			for z in range(rect.position.y, rect.end.y):
+				# [الجار، بداية الحافة، نهايتها، اتجاه الداخل]
+				for side in [[Vector2i(0, -1), Vector2(x, z), Vector2(x + 1, z), Vector2(0, 1)],
+						[Vector2i(0, 1), Vector2(x, z + 1), Vector2(x + 1, z + 1), Vector2(0, -1)],
+						[Vector2i(-1, 0), Vector2(x, z), Vector2(x, z + 1), Vector2(1, 0)],
+						[Vector2i(1, 0), Vector2(x + 1, z), Vector2(x + 1, z + 1), Vector2(-1, 0)]]:
+					var next: Vector2i = Vector2i(x, z) + side[0]
+					var key := [x, z, side[0]]
+					if not _is_floor(next.x, next.y) and not done.has(key):
+						done[key] = true
+						edges.append([side[1], side[2], index, side[3]])
 
 
 func _pick(source: Array, count: int, random: RandomNumberGenerator) -> Array:
@@ -125,19 +173,27 @@ func _box(size: Vector3, pos: Vector3, material: Material) -> void:
 	add_child(body)
 
 
-# نقوش مرسومة بالكود: ألواح خشب وبلاط
-func _pattern(base: Color, tile_w: int, tile_h: int, shift: int) -> StandardMaterial3D:
-	var image := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	for y in 64:
+# نقوش مرسومة بالكود: خشب وبلاط وإسمنت. العشوائية ثابتة البذرة
+func _pattern(base: Color, tile_w: int, tile_h: int, shift: int, grain: float, line: float = 0.4, checker: float = 0.0) -> StandardMaterial3D:
+	var image := Image.create(128, 128, false, Image.FORMAT_RGB8)
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	for y in 128:
 		var row: int = y / tile_h
-		for x in 64:
-			var sx: int = (x + row * shift) % 64
-			var color: Color = base.darkened(0.06 * float((row + sx / tile_w) % 3))
-			if y % tile_h == 0 or sx % tile_w == 0:
-				color = base.darkened(0.45)
+		for x in 128:
+			var sx: int = (x + row * shift) % 128
+			var column: int = sx / tile_w
+			var color: Color = base.darkened(0.05 * float((row * 2 + column) % 3))
+			if checker > 0.0 and (row + column) % 2 == 1:
+				color = color.darkened(checker)
+			color = color.darkened(random.randf() * grain)
+			if y % tile_h < 2 or sx % tile_w < 2:
+				color = color.darkened(line)
 			image.set_pixel(x, y, color)
+	image.generate_mipmaps()
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = ImageTexture.create_from_image(image)
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	material.uv1_triplanar = true
 	material.uv1_world_triplanar = true
 	material.uv1_scale = Vector3(0.5, 0.5, 0.5)
@@ -145,13 +201,25 @@ func _pattern(base: Color, tile_w: int, tile_h: int, shift: int) -> StandardMate
 
 
 func _make_materials() -> void:
-	_materials["wood"] = _pattern(Color(0.55, 0.35, 0.2), 32, 8, 13)
-	_materials["dark"] = _pattern(Color(0.38, 0.22, 0.14), 32, 8, 19)
-	_materials["tiles"] = _pattern(Color(0.75, 0.75, 0.7), 16, 16, 0)
-	_materials["stone"] = _pattern(Color(0.4, 0.4, 0.42), 32, 16, 16)
-	_materials["carpet"] = _pattern(Color(0.45, 0.2, 0.3), 8, 8, 4)
-	_materials["wall"] = _pattern(Color(0.36, 0.4, 0.55), 8, 64, 0)
-	_materials["ceiling"] = _pattern(Color(0.25, 0.24, 0.3), 32, 32, 0)
+	var house: bool = data["style"] == "house"
+	_materials.clear()
+	for area in areas:
+		var kind: String = area[1]
+		if _materials.has(kind):
+			continue
+		match kind:
+			"wood": _materials[kind] = _pattern(Color(0.6, 0.39, 0.22), 64, 16, 27, 0.14)
+			"dark": _materials[kind] = _pattern(Color(0.43, 0.26, 0.16), 64, 16, 39, 0.14)
+			"tiles": _materials[kind] = _pattern(Color(0.8, 0.8, 0.76), 32, 32, 0, 0.06, 0.25, 0.45)
+			"stone": _materials[kind] = _pattern(Color(0.46, 0.42, 0.38), 64, 32, 32, 0.2)
+			"carpet": _materials[kind] = _pattern(Color(0.46, 0.22, 0.34), 128, 128, 0, 0.28, 0.0)
+			"concrete": _materials[kind] = _pattern(Color(0.44, 0.46, 0.5), 128, 128, 0, 0.2, 0.3)
+			"plate": _materials[kind] = _pattern(Color(0.34, 0.37, 0.43), 32, 32, 0, 0.1, 0.45, 0.14)
+	if house:
+		_materials["wall"] = _pattern(data["wall"], 16, 128, 0, 0.06, 0.12)
+	else:
+		_materials["wall"] = _pattern(data["wall"], 64, 32, 32, 0.16, 0.3)
+	_materials["ceiling"] = _pattern(data["ceiling"], 64, 64, 0, 0.08)
 
 
 # يمنع الخصم الآلي من المشي داخل الأثاث
@@ -181,17 +249,22 @@ func _blocker(center: Vector3, solid: Vector3) -> void:
 # حاجز: منخفض (خشب) يخفي المنحني، أو عالٍ (كراتين) يخفي الواقف أيضاً
 func _cover(pos: Vector3, size: Vector3) -> void:
 	var high: bool = size.y > 1.5
-	var color: Color = Color(0.62, 0.46, 0.27) if high else Color(0.42, 0.26, 0.13)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = color.darkened(0.3)
+	var color: Color = Color(0.66, 0.49, 0.29) if high else Color(0.48, 0.3, 0.15)
 	var rows: int = 3 if high else 4
 	var row_height: float = size.y / rows
+	var wood: StandardMaterial3D = _pattern(color, 128, 24, 0, 0.14)
 	for row in rows:
-		var shrink: float = 0.04 * float(row % 2)
-		var layer_size := Vector3(size.x - shrink, row_height - 0.03, size.z - shrink)
-		_box(layer_size, pos + Vector3(0, row_height * (row + 0.5), 0), material if row % 2 == 0 else dark)
+		var shrink: float = 0.06 * float(row % 2)
+		var layer_size := Vector3(size.x - shrink, row_height - 0.02, size.z - shrink)
+		var center: Vector3 = pos + Vector3(0, row_height * (row + 0.5), 0)
+		_box(layer_size, center, wood)
+		# أطر الصندوق: حافة علوية وزوايا
+		var edge: Color = color.darkened(0.5)
+		for x in [-1, 1]:
+			for z in [-1, 1]:
+				decor.box(Vector3(0.09, row_height - 0.02, 0.09), center + Vector3(x * (layer_size.x / 2.0 - 0.03), 0, z * (layer_size.z / 2.0 - 0.03)), edge)
+			decor.box(Vector3(0.06, 0.06, layer_size.z), center + Vector3(x * (layer_size.x / 2.0), row_height / 2.0 - 0.05, 0), edge)
+			decor.box(Vector3(layer_size.x, 0.06, 0.06), center + Vector3(0, row_height / 2.0 - 0.05, x * (layer_size.z / 2.0)), edge)
 	block(pos, size)
 
 
