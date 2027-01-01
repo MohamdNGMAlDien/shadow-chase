@@ -5,6 +5,7 @@ const Balance = preload("res://config/balance.gd")
 const GRAVITY: float = 18.0
 const LOOK_SPEED: float = 0.005
 const Settings = preload("res://data/settings.gd")
+const Dresser = preload("res://player/dresser.gd")
 
 var touch: Control
 var model: Node3D
@@ -15,6 +16,7 @@ var hidden_in: Node3D = null
 var body_shape: CollisionShape3D
 var follow_camera: Camera3D
 var character: Node3D
+var looks: Dictionary = {}          # ما اختاره صاحب اللاعب: {"victim": .., "hunter": ..}
 var animator: AnimationPlayer
 var _last_position: Vector3
 var _anim_speed: float = 0.0
@@ -58,8 +60,7 @@ func _build_body() -> void:
 
 	model = Node3D.new()
 	add_child(model)
-	var id: int = int(str(name))
-	_set_character("Rogue_Hooded" if id % 2 == 1 else "Mage")
+	_dress()
 	_last_position = position
 
 	tag = Label3D.new()
@@ -93,21 +94,30 @@ func _footsteps(delta: float) -> void:
 	step_sound.play()
 
 
+# شكل اللاعب حسب دوره. من لم يختر يأخذ الافتراضي حسب رقمه
+func _dress() -> void:
+	var fallback: String = "barbarian" if is_hunter else ("rogue" if int(str(name)) % 2 == 1 else "mage")
+	var id: String = looks.get("hunter" if is_hunter else "victim", "")
+	_set_character(id if id != "" else fallback)
+	if is_hunter:
+		for mesh in character.find_children("*", "MeshInstance3D", true, false):
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func set_looks(chosen: Dictionary) -> void:
+	looks = chosen
+	if character != null and not is_caught:
+		_dress()
+
+
 # شخصيات KayKit المجانية (رخصة CC0)
-func _set_character(file: String) -> void:
+func _set_character(id: String) -> void:
 	if character != null:
 		character.queue_free()
-	var scene: PackedScene = load("res://characters/" + file + ".glb")
-	character = scene.instantiate()
+	character = Dresser.build(id)
 	character.rotation.y = PI          # النموذج يواجه الجهة المعاكسة
 	character.scale = Vector3(0.6, 0.72, 0.62)   # أنحف قليلاً مع الطول نفسه
 	model.add_child(character)
-
-	# إخفاء الأسلحة والأدوات المرفقة بالنموذج
-	for mesh in character.find_children("*", "MeshInstance3D", true, false):
-		for word in ["Knife", "Crossbow", "Throwable", "Axe", "Shield", "Mug", "Spellbook", "Wand", "Staff"]:
-			if str(mesh.name).contains(word):
-				mesh.visible = false
 
 	animator = null
 	var found: Array[Node] = character.find_children("*", "AnimationPlayer", true, false)
@@ -226,8 +236,7 @@ func reset_role() -> void:
 	model.scale = Vector3.ONE
 	model.rotation = Vector3.ZERO
 	body_shape.set_deferred("disabled", false)
-	var id: int = int(str(name))
-	_set_character("Rogue_Hooded" if id % 2 == 1 else "Mage")
+	_dress()
 	if is_local():
 		pivot.rotation = Vector3(-0.25, 0, 0)
 		follow_camera.make_current()
@@ -236,7 +245,7 @@ func reset_role() -> void:
 func make_hunter() -> void:
 	is_hunter = true
 	is_crouching = false
-	_set_character("Barbarian")
+	_dress()
 	var light := SpotLight3D.new()
 	light.position = Vector3(0, 1.45, -0.4)
 	light.spot_range = 11.0
@@ -246,8 +255,6 @@ func make_hunter() -> void:
 	light.light_color = Color(1.0, 0.95, 0.75)
 	model.add_child(light)
 	flashlight = light
-	for mesh in character.find_children("*", "MeshInstance3D", true, false):
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func set_caught() -> void:

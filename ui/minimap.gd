@@ -57,7 +57,7 @@ func _draw() -> void:
 			draw_arc(point, 6.0 + pulse * 8.0, 0, TAU, 24, Color(Style.LAMP, 1.0 - pulse), 2.0, true)
 
 
-# الغرف بألوانها، ثم السواتر والجدران والأبواب والأسماء
+# الغرف بألوانها، ثم السواتر والجدران والأبواب. بلا كتابة
 func _draw_rooms(world, origin: Vector2, cell: float) -> void:
 	for index in world.areas.size():
 		var rect: Rect2i = world.areas[index][0]
@@ -71,17 +71,6 @@ func _draw_rooms(world, origin: Vector2, cell: float) -> void:
 	for door in world.data["doors"]:
 		var rect := Rect2(door)
 		draw_rect(Rect2(origin + rect.position * cell, rect.size * cell).grow(-1.0), Color(Style.LAMP, 0.8))
-	var font: Font = get_theme_default_font()
-	for index in world.data["areas"].size():
-		var area: Array = world.data["areas"][index]
-		if area[3] == "":
-			continue
-		var middle: Vector2 = origin + Rect2(area[0]).get_center() * cell
-		var wide: float = area[0].size.x * cell
-		var points: int = 22 if area[3].length() == 1 else 15     # حروف الأقسام أكبر
-		var base := middle + Vector2(-wide / 2.0, points * 0.35)
-		draw_string_outline(font, base, area[3], HORIZONTAL_ALIGNMENT_CENTER, wide, points, 4, Color(0, 0, 0, 0.8))
-		draw_string(font, base, area[3], HORIZONTAL_ALIGNMENT_CENTER, wide, points, Color(0.95, 0.96, 1.0))
 
 
 # سهم بحد أبيض يبين المكان والاتجاه

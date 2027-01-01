@@ -10,12 +10,18 @@ const Texts = preload("res://config/texts.gd")
 const Profile = preload("res://data/profile.gd")
 const Style = preload("res://ui/style.gd")
 const Background = preload("res://ui/night_background.gd")
+const ProfilePage = preload("res://ui/profile_page.gd")
+const StorePage = preload("res://ui/store_page.gd")
+const CollectionPage = preload("res://ui/collection_page.gd")
 
 var victim_count: int = Balance.DEFAULT_BOT_VICTIMS    # للتجربة الفردية
 var round_choice: int = 0
 var ip_input: LineEdit
 var host_button: Button
 var join_button: Button
+var page: Control                  # الصفحة المفتوحة فوق القائمة
+var _wallet: Label
+var _level_bar: ProgressBar
 
 
 func _ready() -> void:
@@ -78,11 +84,10 @@ func _build_actions() -> void:
 
 
 func _build_profile() -> void:
-	var data: Dictionary = Profile.load_data()
 	var card := PanelContainer.new()
 	card.offset_left = 40
 	card.offset_top = 24
-	card.custom_minimum_size = Vector2(340, 0)
+	card.custom_minimum_size = Vector2(400, 0)
 	card.add_theme_stylebox_override("panel", Style.box(Style.PANEL, 22, Style.BORDER, 2, 14))
 	add_child(card)
 	var content := VBoxContainer.new()
@@ -90,27 +95,54 @@ func _build_profile() -> void:
 	card.add_child(content)
 
 	var name_input := LineEdit.new()
-	name_input.text = data["name"]
+	name_input.text = Profile.load_data()["name"]
 	name_input.max_length = 16
 	name_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Style.input(name_input, 28)
 	name_input.text_changed.connect(_save_name)
 	content.add_child(name_input)
-	content.add_child(Style.label(Texts.WALLET % [data["coins"], data["points"], data["golden"]], 19, Style.LAMP))
+	_wallet = Style.label("", 20, Style.LAMP)
+	content.add_child(_wallet)
+	_level_bar = ProfilePage.bar(0, 1)
+	content.add_child(_level_bar)
+	_update_card()
 
-	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", 8)
-	content.add_child(stats)
-	for entry in [[data["catches"], Texts.STAT_CATCHES, Style.DANGER], [data["escapes"], Texts.STAT_ESCAPES, Style.SAFE], [data["rounds"], Texts.STAT_ROUNDS, Style.TEXT]]:
-		var tile := PanelContainer.new()
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.add_theme_stylebox_override("panel", Style.box(Style.NIGHT, 12, Color.TRANSPARENT, 0, 4))
-		stats.add_child(tile)
-		var lines := VBoxContainer.new()
-		lines.add_theme_constant_override("separation", 0)
-		tile.add_child(lines)
-		lines.add_child(Style.label(str(entry[0]), 26, entry[2], true))
-		lines.add_child(Style.label(entry[1], 17, Style.MUTED))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	content.add_child(row)
+	for entry in [[StorePage, Texts.STORE], [CollectionPage, Texts.COLLECTION], [ProfilePage, Texts.MY_PROFILE]]:
+		var script: GDScript = entry[0]
+		_button(row, entry[1], "soft", 24, 66).pressed.connect(func() -> void: open_page(script))
+
+
+func _update_card() -> void:
+	var data: Dictionary = Profile.load_data()
+	var info: Dictionary = Profile.level_info(data["points"])
+	_wallet.text = Texts.WALLET % [info["level"], data["coins"]]
+	_level_bar.max_value = info["need"]
+	_level_bar.value = info["into"]
+
+
+# الصفحة تغطي القائمة وكل ما حولها، وتُغلق بزر الرجوع
+func open_page(script: GDScript) -> void:
+	if page != null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 8
+	add_child(layer)
+	page = script.new()
+	layer.add_child(page)
+	page.tree_exited.connect(func() -> void:
+		page = null
+		layer.queue_free()
+		_update_card())
+
+
+func close_page() -> bool:
+	if page == null:
+		return false
+	page.queue_free()
+	return true
 
 
 # 0 يعني أن يأخذ كل لاعب دور الصياد مرة

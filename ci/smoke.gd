@@ -1,9 +1,46 @@
 extends SceneTree
+const Profile = preload("res://data/profile.gd")
+const ProfilePage = preload("res://ui/profile_page.gd")
+const StorePage = preload("res://ui/store_page.gd")
+const CollectionPage = preload("res://ui/collection_page.gd")
 # تجربة آلية على GitHub: تشغّل جولات على كل خريطة لكشف الأخطاء البرمجية
 
 
 func _initialize() -> void:
 	_run()
+
+
+# يفتح كل صفحة، ويتأكد أنها داخل الشاشة، ويجرب الشراء
+func _pages(main, view: Rect2) -> void:
+	var data: Dictionary = Profile.load_data()
+	data["coins"] = 500
+	Profile.save_data(data)
+	for script in [ProfilePage, StorePage, CollectionPage]:
+		main.menu.open_page(script)
+		for i in 5:
+			await process_frame
+		for node in main.menu.page.find_children("*", "Control", true, false):
+			var scrolled: bool = false
+			var parent: Node = node.get_parent()
+			while parent != main.menu.page:
+				scrolled = scrolled or parent is ScrollContainer
+				parent = parent.get_parent()
+			if not scrolled and node.is_visible_in_tree() and not view.grow(1.0).encloses(node.get_global_rect()):
+				printerr("SMOKE FAIL: page off screen ", script.resource_path, " ", node.get_class(), " ", node.get_global_rect())
+				quit(1)
+				return
+		if script == StorePage:
+			main.menu.page._selected = "rogue_rose"
+			main.menu.page._act()
+			data = Profile.load_data()
+			if data["look_victim"] != "rogue_rose" or data["coins"] != 460:
+				printerr("SMOKE FAIL: could not buy")
+				quit(1)
+				return
+		main.menu.close_page()
+		for i in 3:
+			await process_frame
+	print("pages ok")
 
 
 func _run() -> void:
@@ -25,6 +62,7 @@ func _run() -> void:
 			quit(1)
 			return
 	print("layout ok")
+	await _pages(main, view)
 	# إعلان غرفة وهمية: يجب أن يظهر في القائمة
 	var beacon := PacketPeerUDP.new()
 	beacon.set_dest_address("127.0.0.1", 7778)

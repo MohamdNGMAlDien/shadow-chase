@@ -47,6 +47,8 @@ func _run(hosting: bool) -> void:
 	main._on_action()
 	if main.names.size() != 2:
 		return _fail("names not shared")
+	if main.looks.size() != 2:
+		return _fail("looks not shared")
 	if hosting:
 		await _until(func() -> bool: return false, 1.0)
 		main.game._finish.rpc("test")

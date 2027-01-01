@@ -5,6 +5,8 @@ const Balance = preload("res://config/balance.gd")
 const Texts = preload("res://config/texts.gd")
 const Scoring = preload("res://game/scoring.gd")
 const Maps = preload("res://world/maps.gd")
+const Catalog = preload("res://config/catalog.gd")
+const Profile = preload("res://data/profile.gd")
 
 var _failed: int = 0
 
@@ -14,6 +16,7 @@ func _initialize() -> void:
 	_scores()
 	_maps()
 	_doors()
+	_profile()
 	if _failed == 0:
 		print("TESTS OK")
 	quit(1 if _failed > 0 else 0)
@@ -23,6 +26,26 @@ func _check(name: String, got, want) -> void:
 	if got != want:
 		_failed += 1
 		printerr("TEST FAIL: ", name, " got ", got, " want ", want)
+
+
+func _profile() -> void:
+	_check("level start", Profile.level_info(0)["level"], 1)
+	_check("level two", Profile.level_info(100)["level"], 2)
+	_check("level three", Profile.level_info(250)["level"], 3)
+	var data: Dictionary = Profile.DEFAULTS.duplicate(true)
+	_check("free look owned", Profile.owns(data, "rogue"), true)
+	_check("no coins", Profile.buy(data, "rogue_gold"), false)
+	data["coins"] = 100
+	_check("buy", Profile.buy(data, "mage_sea"), true)
+	_check("paid", data["coins"], 40)
+	_check("worn", data["look_victim"], "mage_sea")
+	_check("no double buy", Profile.buy(data, "mage_sea"), false)
+	Profile.collect(data, "gem", 3)
+	Profile.collect(data, "ruby", 1)
+	_check("gems", Profile.progress(data, "collect:gem"), 3)
+	_check("rares", Profile.progress(data, "rares"), 1)
+	for look in Catalog.LOOKS:
+		_check("model " + look["id"], ResourceLoader.exists("res://characters/" + look["model"] + ".glb"), true)
 
 
 func _tiers() -> void:

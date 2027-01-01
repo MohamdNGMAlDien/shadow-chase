@@ -30,6 +30,16 @@ func _run() -> void:
 	root.add_child(main)
 	await _frames(20)
 	await _shot("1_menu")
+	var data: Dictionary = load("res://data/profile.gd").load_data()
+	data.merge({"points": 640, "coins": 95, "rounds": 14, "escapes": 6, "catches": 9, "matches": 3, "wins": 1,
+		"collection": {"gem": 27, "cat": 2, "ruby": 1}}, true)
+	load("res://data/profile.gd").save_data(data)
+	for entry in [["profile_page", "12_profile"], ["store_page", "13_store"], ["collection_page", "14_collection"]]:
+		main.menu.open_page(load("res://ui/" + entry[0] + ".gd"))
+		await _frames(30)
+		await _shot(entry[1])
+		main.menu.close_page()
+		await _frames(3)
 	main.menu.victim_count = 4
 	main._solo(true)
 	main.game.start_round.rpc(1, 6.0, {}, [1], 0, 5, 4, 0)

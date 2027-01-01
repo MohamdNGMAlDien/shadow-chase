@@ -6,6 +6,7 @@ const Balance = preload("res://config/balance.gd")
 const Texts = preload("res://config/texts.gd")
 const Actions = preload("res://game/actions.gd")
 const Scoring = preload("res://game/scoring.gd")
+const Catalog = preload("res://config/catalog.gd")
 const Vision = preload("res://game/vision.gd")
 const Markers = preload("res://game/markers.gd")
 const BotAI = preload("res://game/bot_ai.gd")
@@ -45,6 +46,7 @@ var escaped: Dictionary = {}
 var round_length: float = 180.0
 var items: Array = []               # مجسمات الأغراض، و null بعد التقاطها
 var golden_index: int = -1
+var rare_kind: String = "cat"        # التحفة النادرة في هذه الجولة
 var items_spawned: bool = false
 var final_phase: bool = false
 var items_by: Dictionary = {}       # لكل لاعب، وتُحسب عند جميع الأجهزة
@@ -526,7 +528,7 @@ func _update_goals() -> void:
 		# أغراض أكثر كلما كثر الضحايا
 		var count: int = Balance.item_count(victim_total, spots.size())
 		var golden: int = randi() % count if randf() < Balance.GOLDEN_CHANCE else -1
-		_spawn_items.rpc(spots.slice(0, count), golden)
+		_spawn_items.rpc(spots.slice(0, count), golden, Catalog.rare_ids().pick_random())
 	if not keys_spawned:
 		if wait_left > 0.0 or time_left > round_length - Balance.KEY_DELAY:
 			return
@@ -608,10 +610,11 @@ func _start_final() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _spawn_items(points: Array, golden: int) -> void:
+func _spawn_items(points: Array, golden: int, kind: String) -> void:
 	golden_index = golden
+	rare_kind = kind
 	for i in points.size():
-		var item: Node3D = Markers.make_item(i == golden)
+		var item: Node3D = Markers.make_item(kind if i == golden else "gem")
 		item.position = points[i]
 		item.visible = _local_id() != hunter_id
 		main.add_child(item)
@@ -631,7 +634,7 @@ func _item_taken(index: int, victim: int) -> void:
 	if victim == _local_id():
 		main.senses.pickup.play()
 		if index == golden_index:
-			_say(Texts.GOLDEN_CAT, 2.5)
+			_say(Texts.FOUND_RARE % Catalog.collectible(rare_kind)["name"], 2.5)
 		else:
 			_say(Texts.ONE_ITEM, 1.2)
 
@@ -660,10 +663,21 @@ func award() -> void:
 	else:
 		if safe.has(id):
 			data["escapes"] += 1
-		data["golden"] += golden_by.get(id, 0)
+		data["golden"] += golden_by.get(id, 0) if rare_kind == "cat" else 0
+		Profile.collect(data, "gem", items_by.get(id, 0))
+		Profile.collect(data, rare_kind, golden_by.get(id, 0))
 	data["points"] += total
 	data["coins"] += total / Balance.POINTS_PER_COIN
 	data["rounds"] += 1
+	Profile.save_data(data)
+
+
+# المباريات والفوز تُحسب في اللعب مع الأصدقاء فقط
+func _record_match(won: bool) -> void:
+	var data: Dictionary = Profile.load_data()
+	data["matches"] += 1
+	if won:
+		data["wins"] += 1
 	Profile.save_data(data)
 
 
@@ -677,6 +691,9 @@ func _show_board() -> void:
 	var planned: int = Scoring.planned_rounds(ids.size(), round_limit)
 	match_over = hunted.size() >= planned
 	ids.sort_custom(func(a, b): return totals[a] > totals[b])
+
+	if match_over and ids.size() > 1 and bots.is_empty():
+		_record_match(totals[_local_id()] == totals[ids[0]] and totals[ids[0]] != totals[ids[1]])
 
 	var mine: Dictionary = _score(_local_id())
 	var rows: Array = []

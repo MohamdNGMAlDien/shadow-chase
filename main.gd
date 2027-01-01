@@ -3,6 +3,7 @@ extends Node3D
 # خريطة الملفات في docs/ARCHITECTURE.md
 
 const Balance = preload("res://config/balance.gd")
+const Catalog = preload("res://config/catalog.gd")
 const Texts = preload("res://config/texts.gd")
 const Actions = preload("res://game/actions.gd")
 const RoundScript = preload("res://game/round.gd")
@@ -20,6 +21,7 @@ const Profile = preload("res://data/profile.gd")
 const FIRST_BOT_ID: int = 2
 
 var names: Dictionary = {}           # أسماء اللاعبين حسب رقمهم
+var looks: Dictionary = {}           # أشكالهم المختارة حسب رقمهم
 var world: Node3D
 var players: Node3D
 var hideouts: Node
@@ -235,7 +237,8 @@ func _start_game() -> void:
 	menu.close()
 	touch.visible = true
 	_spawn(multiplayer.get_unique_id())
-	_set_name.rpc(Profile.load_data()["name"])
+	var data: Dictionary = Profile.load_data()
+	_introduce.rpc(data["name"], data["look_victim"], data["look_hunter"])
 
 
 func _spawn(id: int, is_bot: bool = false) -> void:
@@ -246,6 +249,7 @@ func _spawn(id: int, is_bot: bool = false) -> void:
 	player.touch = touch
 	player.position = world.data["start"] + Vector3((id % 3 - 1) * 0.9, 0.1, 0)
 	player.is_bot = is_bot
+	player.looks = looks.get(id, {})
 	player.set_multiplayer_authority(1 if is_bot else id)
 	players.add_child(player)
 	# إن كان اللاعب مختبئاً قبل ظهوره عندنا
@@ -266,7 +270,8 @@ func _despawn(id: int) -> void:
 func _on_peer_joined(id: int) -> void:
 	_spawn(id)
 	if touch.visible:
-		_set_name.rpc_id(id, Profile.load_data()["name"])
+		var data: Dictionary = Profile.load_data()
+		_introduce.rpc_id(id, data["name"], data["look_victim"], data["look_hunter"])
 	if multiplayer.is_server():
 		for i in hideouts.spots.size():
 			if hideouts.spots[i].occupant != 0:
@@ -274,8 +279,16 @@ func _on_peer_joined(id: int) -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _set_name(player_name: String) -> void:
-	names[multiplayer.get_remote_sender_id()] = player_name.left(16)
+func _introduce(player_name: String, victim_look: String, hunter_look: String) -> void:
+	var id: int = multiplayer.get_remote_sender_id()
+	names[id] = player_name.left(16)
+	# لا يُقبل إلا شكل معروف يناسب دوره
+	var chosen: Dictionary = {}
+	for pair in [["victim", victim_look], ["hunter", hunter_look]]:
+		chosen[pair[0]] = pair[1] if Catalog.look(pair[1]).get("role", "") == pair[0] else ""
+	looks[id] = chosen
+	if players.has_node(str(id)):
+		players.get_node(str(id)).set_looks(chosen)
 
 
 func name_of(id: int) -> String:

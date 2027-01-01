@@ -2,9 +2,35 @@ extends RefCounted
 # مجسمات مضيئة مرسومة بالكود: الأغراض والمفاتيح والمنطقة الآمنة
 
 
-static func make_item(golden: bool) -> Node3D:
+static func make_item(kind: String) -> Node3D:
 	var item := Node3D.new()
-	if golden:
+	if kind == "crown":
+		var gold := _glow(Color(1.0, 0.8, 0.25))
+		var band := CylinderMesh.new()
+		band.top_radius = 0.16
+		band.bottom_radius = 0.16
+		band.height = 0.1
+		_part(item, band, Vector3.ONE, Vector3(0, 0.55, 0), gold)
+		for i in 5:
+			var tip := PrismMesh.new()
+			tip.size = Vector3(0.08, 0.14, 0.04)
+			var angle: float = TAU * i / 5.0
+			var spike := _part(item, tip, Vector3.ONE, Vector3(sin(angle) * 0.14, 0.67, cos(angle) * 0.14), gold)
+			spike.rotation.y = angle
+	elif kind == "ruby":
+		var red := _glow(Color(0.95, 0.15, 0.3))
+		var stone := SphereMesh.new()
+		stone.radial_segments = 6
+		stone.rings = 2
+		_part(item, stone, Vector3(0.3, 0.36, 0.3), Vector3(0, 0.6, 0), red)
+	elif kind == "lantern":
+		var flame := _glow(Color(1.0, 0.72, 0.28))
+		var iron := _glow(Color(0.5, 0.38, 0.22))
+		for part in [[Vector3(0.2, 0.26, 0.2), 0.55, flame], [Vector3(0.28, 0.06, 0.28), 0.71, iron], [Vector3(0.28, 0.06, 0.28), 0.39, iron], [Vector3(0.06, 0.12, 0.06), 0.79, iron]]:
+			var box := BoxMesh.new()
+			box.size = part[0]
+			_part(item, box, Vector3.ONE, Vector3(0, part[1], 0), part[2])
+	elif kind == "cat":
 		# تمثال القط الذهبي
 		var gold := _glow(Color(1.0, 0.75, 0.0))
 		_part(item, SphereMesh.new(), Vector3(0.3, 0.36, 0.3), Vector3(0, 0.45, 0), gold)
