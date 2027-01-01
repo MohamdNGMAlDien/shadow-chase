@@ -1,6 +1,6 @@
 extends CanvasLayer
-# متانة الاتصال: نبضة بين المضيف واللاعبين. من انقطع صوته (مكالمة أو شبكة)
-# تتوقف الجولة لانتظاره، ثم تُستأنف. المضيف هو من يقرر ويرسل الوقت الصحيح
+# متانة الاتصال: نبضة بين المضيف واللاعبين. الضحية الغائبة تبقى مكانها واللعب
+# مستمر. أما غياب الصياد أو المضيف فيوقف الجولة، وبعد مهلة يُعرض الخروج بلا خصم
 
 const Texts = preload("res://config/texts.gd")
 const Balance = preload("res://config/balance.gd")
@@ -9,9 +9,12 @@ const Style = preload("res://ui/style.gd")
 var main
 var paused: bool = false
 var mute: bool = false              # للاختبار: يحاكي لاعباً خرج من اللعبة مؤقتاً
+var free_exit: bool = false         # طال الغياب: من خرج الآن لا يُخصم منه
+var free_after: float = Balance.FREE_EXIT_AFTER
+var _paused_for: float = 0.0
+var _button: Button
 var _missing: int = 0               # من ننتظره، حسب المضيف
 var _seen: Dictionary = {}          # متى وصلت آخر نبضة من كل لاعب
-var _waited: Dictionary = {}        # كم انتظرنا كل لاعب في هذه الجولة
 var _host_seen: int = 0
 var _send_in: float = 0.0
 var _last_frame: int = 0
@@ -34,12 +37,26 @@ func _ready() -> void:
 	center.add_child(box)
 	_text = Style.label("", 40, Style.LAMP, true)
 	box.add_child(_text)
-	var leave := Button.new()
-	leave.text = Texts.LEAVE_GAME
-	leave.custom_minimum_size = Vector2(420, 84)
-	Style.button(leave, "card", 30)
-	leave.pressed.connect(func() -> void: main._leave_game())
-	box.add_child(leave)
+	_button = Button.new()
+	_button.custom_minimum_size = Vector2(420, 84)
+	Style.button(_button, "card", 30)
+	_button.pressed.connect(give_up)
+	box.add_child(_button)
+
+
+# المضيف ينهي الجولة للجميع وتبقى الغرفة، وغيره يغادر
+func give_up() -> void:
+	if multiplayer.is_server():
+		main.game._finish.rpc(Texts.HUNTER_LEFT)
+	else:
+		main._leave_game()
+
+
+# هل يُخصم من هذا اللاعب إن خرج الآن؟
+func quit_costs() -> bool:
+	var game = main.game
+	return _online() and game.active and not game.over and not free_exit \
+			and not game.is_done(multiplayer.get_unique_id())
 
 
 func _process(delta: float) -> void:
@@ -56,7 +73,6 @@ func _process(delta: float) -> void:
 	var game = main.game
 	var running: bool = game.active and not game.over
 	if not running:
-		_waited.clear()
 		_forget(now)
 
 	_send_in -= delta
@@ -65,7 +81,7 @@ func _process(delta: float) -> void:
 		_send_in = Balance.PING_EVERY
 
 	if multiplayer.is_server():
-		_missing = _find_missing(now, delta) if running else 0
+		_missing = _missing_hunter(now) if running else 0
 		if send and not multiplayer.get_peers().is_empty():
 			_state.rpc(_missing, game.wait_left, game.time_left)
 		_show(_missing, running and _missing != 0)
@@ -87,26 +103,27 @@ func _forget(now: int) -> void:
 	_missing = 0
 
 
-# أول لاعب ما زال في الجولة وانقطع صوته، ما لم ننتظره طويلاً
-func _find_missing(now: int, delta: float) -> int:
-	for id in multiplayer.get_peers():
-		if not main.players.has_node(str(id)) or main.game.is_done(id):
-			continue
-		if not _seen.has(id):
-			_seen[id] = now
-		if now - _seen[id] > Balance.SILENCE_MS and _waited.get(id, 0.0) < Balance.MAX_WAIT:
-			_waited[id] = _waited.get(id, 0.0) + delta
-			return id
-	return 0
+# رقم الصياد إن انقطع صوته، وإلا صفر
+func _missing_hunter(now: int) -> int:
+	var id: int = main.game.hunter_id
+	if not multiplayer.get_peers().has(id):
+		return 0
+	if not _seen.has(id):
+		_seen[id] = now
+	return id if now - _seen[id] > Balance.SILENCE_MS else 0
 
 
 func _show(who: int, value: bool) -> void:
+	_paused_for = _paused_for + get_process_delta_time() if value else 0.0
+	free_exit = value and _paused_for >= free_after
 	if value:
-		var name: String = Texts.HOST_PLAYER if who == 1 else main.name_of(who)
+		var name: String = Texts.HOST_PLAYER if who == 1 else Texts.THE_HUNTER
 		if who == multiplayer.get_unique_id():
 			_text.text = Texts.WEAK_LINK
 		else:
 			_text.text = Texts.WAITING_FOR % name
+		_button.visible = free_exit
+		_button.text = Texts.END_ROUND if multiplayer.is_server() else Texts.LEAVE_FREE
 		main.touch.set_blocked(true)
 	elif paused:
 		main.touch.set_blocked(main.hud.overlay.visible)

@@ -19,7 +19,8 @@ const TURN_RATE: float = 6.0
 # ---------- الاتصال ----------
 const PING_EVERY: float = 0.5
 const SILENCE_MS: int = 2500       # صمت بعده تتوقف الجولة للانتظار
-const MAX_WAIT: float = 20.0       # أطول انتظار للاعب في الجولة الواحدة
+const FREE_EXIT_AFTER: float = 20.0  # بعد هذا الانتظار للصياد أو المضيف يخرج من شاء بلا خصم
+const QUIT_PENALTY: int = 20         # نقاط تُخصم ممن يغادر الجولة بلا سبب
 const DROP_MIN_MS: int = 30000     # لا يُعد منقطعاً قبلها
 const DROP_MAX_MS: int = 45000
 

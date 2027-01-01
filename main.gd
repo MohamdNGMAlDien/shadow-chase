@@ -240,6 +240,10 @@ func _leave_game() -> void:
 	# من قُبض عليه وخرج مبكراً يأخذ نقاطه
 	if game.active and game.is_done(multiplayer.get_unique_id()):
 		game.award()
+	elif presence.quit_costs():
+		var data: Dictionary = Profile.load_data()
+		Profile.penalize(data)
+		Profile.save_data(data)
 	multiplayer.multiplayer_peer = Transport.offline()
 	get_tree().reload_current_scene()
 

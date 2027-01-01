@@ -118,6 +118,8 @@ func _refresh() -> void:
 func open(value: bool) -> void:
 	overlay.visible = value
 	exit_item.visible = main.touch.visible
+	# ينبّه قبل الضغط أن الخروج وسط الجولة له ثمن
+	exit_item.text = Texts.LEAVE_PENALTY % Balance.QUIT_PENALTY if main.presence.quit_costs() else Texts.LEAVE_GAME
 	menu_button.visible = not value
 	main.touch.set_blocked(value)
 

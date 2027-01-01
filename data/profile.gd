@@ -4,6 +4,7 @@ extends RefCounted
 
 const Texts = preload("res://config/texts.gd")
 const Catalog = preload("res://config/catalog.gd")
+const Balance = preload("res://config/balance.gd")
 const PATH: String = "user://profile.cfg"
 const DEFAULTS: Dictionary = {
 	"name": Texts.DEFAULT_NAME, "points": 0, "coins": 0, "rounds": 0, "escapes": 0, "catches": 0,
@@ -30,6 +31,10 @@ static func save_data(data: Dictionary) -> void:
 	for key in data:
 		file.set_value("player", key, data[key])
 	file.save(PATH)
+
+
+static func penalize(data: Dictionary) -> void:
+	data["points"] = maxi(data["points"] - Balance.QUIT_PENALTY, 0)
 
 
 # المستوى من مجموع النقاط: كل مستوى يحتاج 50 نقطة أكثر من سابقه

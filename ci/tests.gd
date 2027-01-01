@@ -29,6 +29,12 @@ func _check(name: String, got, want) -> void:
 
 
 func _profile() -> void:
+	var quitter: Dictionary = {"points": 50}
+	Profile.penalize(quitter)
+	_check("penalty", quitter["points"], 30)
+	Profile.penalize(quitter)
+	Profile.penalize(quitter)
+	_check("penalty floor", quitter["points"], 0)
 	_check("level start", Profile.level_info(0)["level"], 1)
 	_check("level two", Profile.level_info(100)["level"], 2)
 	_check("level three", Profile.level_info(250)["level"], 3)

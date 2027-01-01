@@ -50,20 +50,17 @@ func _run(hosting: bool) -> void:
 	if main.looks.size() != 2:
 		return _fail("looks not shared")
 	if hosting:
-		# خروج مؤقت للمنضم: تتوقف الجولة ثم تُستأنف
-		if not await _until(func() -> bool: return main.presence.paused, 15.0):
-			return _fail("not paused")
-		var frozen: float = main.game.time_left + main.game.wait_left
-		await _until(func() -> bool: return false, 1.0)
-		if absf(main.game.time_left + main.game.wait_left - frozen) > 0.05:
-			return _fail("clock ran while paused")
-		if not await _until(func() -> bool: return not main.presence.paused, 15.0):
-			return _fail("not resumed")
-		await _until(func() -> bool: return false, 1.0)
+		# غياب الضحية لا يوقف اللعب
+		var before: float = main.game.time_left + main.game.wait_left
+		await _until(func() -> bool: return false, 5.0)
+		if main.presence.paused:
+			return _fail("paused for a victim")
+		if before - (main.game.time_left + main.game.wait_left) < 3.0:
+			return _fail("clock stopped for a victim")
 		main.game._finish.rpc("test")
 	else:
 		main.presence.mute = true
-		await _until(func() -> bool: return false, 6.0)
+		await _until(func() -> bool: return false, 4.0)
 		main.presence.mute = false
 	if not await _until(func() -> bool: return main.game.over and main.game.totals.size() == 2, 30.0):
 		return _fail("no scoreboard")
@@ -76,8 +73,19 @@ func _run(hosting: bool) -> void:
 		await _until(func() -> bool: return false, 2.0)
 		main._rematch()
 		await _until(func() -> bool: return false, 2.0)
-		if main.game.over:
+		if main.game.over or main.game.hunter_id == 1:
 			return _fail("rematch after rejoin")
+		# الصياد الغائب يوقف الجولة، ثم يُعرض إنهاؤها
+		main.presence.free_after = 3.0
+		if not await _until(func() -> bool: return main.presence.paused, 20.0):
+			return _fail("not paused for the hunter")
+		var frozen: float = main.game.time_left + main.game.wait_left
+		await _until(func() -> bool: return false, 1.0)
+		if absf(main.game.time_left + main.game.wait_left - frozen) > 0.05:
+			return _fail("clock ran while paused")
+		if not await _until(func() -> bool: return main.presence.free_exit, 10.0):
+			return _fail("no free exit")
+		main.presence.give_up()
 		if not await _until(func() -> bool: return main.game.over and main.players.get_child_count() == 1, 30.0):
 			return _fail("round did not end after leaving")
 	else:
@@ -88,7 +96,11 @@ func _run(hosting: bool) -> void:
 		main._join()
 		if not await _until(func() -> bool: return main.game.active and not main.game.over, 30.0):
 			return _fail("no round after rejoin")
-		await _until(func() -> bool: return false, 3.0)
+		await _until(func() -> bool: return false, 2.0)
+		main.presence.mute = true
+		if not await _until(func() -> bool: return main.game.over, 30.0):
+			return _fail("round not ended for absent hunter")
+		main.presence.mute = false
 		await _drop()
 	print("NET OK ", "host" if hosting else "join")
 	quit()
