@@ -48,7 +48,7 @@ func next() -> void:
 func _process(delta: float) -> void:
 	var game = main.game
 	var me = main._local_player()
-	if me == null or not game.active or game.over or not game.is_done(multiplayer.get_unique_id()):
+	if me == null or not game.active or game.over or game.training or not game.is_done(multiplayer.get_unique_id()):
 		_stop(me)
 		return
 	_wait -= delta

@@ -35,14 +35,14 @@ func _ready() -> void:
 	_box = PanelContainer.new()
 	_box.add_theme_stylebox_override("panel", Style.box(Style.PANEL, 22, Style.LAMP, 2, 14))
 	_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_box.offset_left = -380
-	_box.offset_right = 380
+	_box.offset_left = -320
+	_box.offset_right = 320
 	_box.offset_top = 16
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
-	_text = Style.label("", 28, Style.TEXT, true)
+	_text = Style.label("", 26, Style.TEXT, true)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size.x = 720
+	_text.custom_minimum_size.x = 600
 	_box.add_child(_text)
 	_skip = _button(Texts.SKIP_TRAINING, "card")
 	_skip.offset_left = 24

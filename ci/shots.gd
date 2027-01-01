@@ -87,21 +87,34 @@ func _run() -> void:
 	main.tutorial._go(5)
 	await _frames(10)
 	var key: Vector3 = main.game.keys[0].position
-	me.position = key + Vector3(0, 0.1, 2.2)
-	me.pivot.rotation = Vector3(-0.5, 0, 0)
+	_look_at(main, me, key)
 	await _frames(40)
 	await _shot("18_key")
 	me.position = key + Vector3(0, 0.1, 0)
 	await _frames(30)
 	var zone: Vector3 = main.game.my_zone.position
-	me.position = zone + Vector3(0, 0.1, 2.4)
-	me.pivot.rotation = Vector3(-0.45, 0, 0)
+	_look_at(main, me, zone)
 	await _frames(40)
 	await _shot("19_zone")
 	me.position = zone + Vector3(0, 0.1, 0)
 	await _frames(25)
 	await _shot("20_victory")
 	quit()
+
+
+# يضع اللاعب على أرض مكشوفة بجوار الهدف وينظر إليه
+func _look_at(game_main, me, target: Vector3) -> void:
+	var best := Vector3(0, 0, 1)
+	var room: float = 0.0
+	for direction in [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, -1)]:
+		var free: float = 0.0
+		while free < 4.0 and game_main.world._is_floor(int(floor(target.x + direction.x * (free + 0.25))), int(floor(target.z + direction.z * (free + 0.25)))):
+			free += 0.25
+		if free > room:
+			room = free
+			best = direction
+	me.position = target + best * minf(room - 0.4, 1.8) + Vector3(0, 0.1, 0)
+	me.pivot.rotation = Vector3(-0.65, atan2(best.x, best.z), 0)
 
 
 # منظر ثابت من داخل الخريطة
