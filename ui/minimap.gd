@@ -78,8 +78,10 @@ func _draw_rooms(world, origin: Vector2, cell: float) -> void:
 			continue
 		var middle: Vector2 = origin + Rect2(area[0]).get_center() * cell
 		var wide: float = area[0].size.x * cell
-		draw_string_outline(font, middle + Vector2(-wide / 2.0, 5), area[3], HORIZONTAL_ALIGNMENT_CENTER, wide, 14, 4, Color(0, 0, 0, 0.8))
-		draw_string(font, middle + Vector2(-wide / 2.0, 5), area[3], HORIZONTAL_ALIGNMENT_CENTER, wide, 14, Color(0.95, 0.96, 1.0))
+		var points: int = 22 if area[3].length() == 1 else 15     # حروف الأقسام أكبر
+		var base := middle + Vector2(-wide / 2.0, points * 0.35)
+		draw_string_outline(font, base, area[3], HORIZONTAL_ALIGNMENT_CENTER, wide, points, 4, Color(0, 0, 0, 0.8))
+		draw_string(font, base, area[3], HORIZONTAL_ALIGNMENT_CENTER, wide, points, Color(0.95, 0.96, 1.0))
 
 
 # سهم بحد أبيض يبين المكان والاتجاه

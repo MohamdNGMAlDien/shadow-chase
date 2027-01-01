@@ -60,9 +60,8 @@ func _run() -> void:
 
 # منظر ثابت من داخل الخريطة
 func _view(map: int, from: Vector3, yaw: float, name: String) -> void:
-	main.game.start_round.rpc(1, 0.0, {}, [1], map, 5, 4, 0)
+	main.game.start_round.rpc(2, 30.0, {}, [2], map, 5, 4, 0)
 	await _frames(10)
-	main.game.wait_left = 0.0
 	main.hud.open(false)
 	var camera := Camera3D.new()
 	camera.fov = 75.0
