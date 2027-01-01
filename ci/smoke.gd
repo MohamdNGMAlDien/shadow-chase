@@ -34,7 +34,7 @@ func _training(role: String) -> bool:
 		if role == "victim":
 			if step == 0 or step == 1:
 				me.is_crouching = step == 1
-				me.position.z -= 0.02
+				me.position.z += 0.03 if (frames / 30) % 2 == 0 else -0.03
 			elif step == 2 and target != null:
 				me.is_crouching = false
 				me.position = target + Vector3(0, 0.1, 0)
