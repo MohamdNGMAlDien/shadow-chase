@@ -6,6 +6,7 @@ const CollectionPage = preload("res://ui/collection_page.gd")
 const FriendsPage = preload("res://ui/friends_page.gd")
 const MissionsPage = preload("res://ui/missions_page.gd")
 const Missions = preload("res://config/missions.gd")
+const Maps = preload("res://world/maps.gd")
 # تجربة آلية على GitHub: تشغّل جولات على كل خريطة لكشف الأخطاء البرمجية
 
 
@@ -252,7 +253,7 @@ func _run() -> void:
 	Engine.time_scale = 6.0
 	main.menu.victim_count = 8
 	main._solo(false)
-	for map in 2:
+	for map in Maps.ALL.size():
 		for hunter in [1, 2]:
 			main.game.start_round.rpc(hunter, 0.5, {}, [hunter], map, 7 + map + hunter, 8, 0)
 			for i in 900:

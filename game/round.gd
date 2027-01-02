@@ -166,7 +166,7 @@ func start_round(hunter: int, delay: float, match_totals: Dictionary, match_hunt
 	hunter_id = hunter
 	wait_left = delay
 	listen_cooldown = Balance.LISTEN_FIRST
-	round_length = Balance.round_seconds(victims)
+	round_length = Balance.round_seconds(victims) * float(main.world.data.get("time", 1.0))
 	listen_wait = Balance.listen_cooldown(victims)
 	if bots.has(hunter):
 		listen_wait *= tune("listen", 1.0)

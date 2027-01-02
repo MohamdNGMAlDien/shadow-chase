@@ -17,8 +17,10 @@ const StorePage = preload("res://ui/store_page.gd")
 const CollectionPage = preload("res://ui/collection_page.gd")
 const FriendsPage = preload("res://ui/friends_page.gd")
 const MissionsPage = preload("res://ui/missions_page.gd")
+const Maps = preload("res://world/maps.gd")
 
 static var reopen_missions: bool = false   # للعودة إلى صفحة المهام بعد مرحلة
+static var map_choice: int = -1            # -1 خريطة عشوائية
 static var view: String = "main"   # main أو friends أو solo، وتبقى بعد الخروج من اللعبة
 
 var victim_count: int = Balance.DEFAULT_BOT_VICTIMS    # للتجربة الفردية
@@ -32,6 +34,7 @@ var _level_bar: ProgressBar
 var _views: Dictionary = {}
 var _friends_button: Button
 var _rounds_buttons: Array = []
+var _map_buttons: Array = []
 
 
 func _ready() -> void:
@@ -114,12 +117,29 @@ func _build_solo_view(box: VBoxContainer) -> void:
 
 # زر عدد الجولات يظهر في الوضعين ويبقيان متطابقين
 func _rounds_button(box: VBoxContainer) -> void:
-	var button := _button(box, _rounds_text(), "soft", 24, 66)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	var maps := _button(row, _map_text(), "soft", 24, 66)
+	_map_buttons.append(maps)
+	maps.pressed.connect(func() -> void:
+		map_choice = map_choice + 1 if map_choice + 1 < Maps.ALL.size() else -1
+		for other in _map_buttons:
+			other.text = _map_text())
+	var button := _button(row, _rounds_text(), "soft", 24, 66)
 	_rounds_buttons.append(button)
 	button.pressed.connect(func() -> void:
 		round_choice = (round_choice + 1) % Balance.ROUND_CHOICES.size()
 		for other in _rounds_buttons:
 			other.text = _rounds_text())
+
+
+func _map_text() -> String:
+	return Texts.MAP_CHOICE % (Texts.RANDOM_MAP if map_choice < 0 else Maps.ALL[map_choice]["name"])
+
+
+func pick_map() -> int:
+	return randi() % Maps.ALL.size() if map_choice < 0 else map_choice
 
 
 func _view(column: VBoxContainer, id: String) -> VBoxContainer:

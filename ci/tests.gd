@@ -156,6 +156,8 @@ func _doors() -> void:
 			blocks.append(_footprint(spot[1], Vector3(1.2, 1, 2.2) if spot[0] == "bed" else Vector3(0.8, 1, 1.4)))
 		for cover in map["covers"]:
 			blocks.append(_footprint(cover[0], cover[1]))
+		for post in map.get("posts", []):
+			blocks.append(_footprint(Vector3(post.x, 0, post.y), Vector3(0.24, 1, 0.24)))
 		for door in map["doors"]:
 			_check(map["name"] + " door " + str(door.position), _passable(door, floors, blocks, 0.55), true)
 

@@ -42,10 +42,12 @@ func build() -> void:
 	_door_frames(warehouse)
 	for pos in world.data["lamps"]:
 		_fixture(Vector3(pos.x, 0, pos.y), warehouse)
-	if warehouse:
-		_warehouse_extras()
-	else:
-		_house_extras()
+	for pos in world.data.get("posts", []):
+		_cylinder(0.3, 0.18, 0.28, Vector3(pos.x, 3.04, pos.y), _bulb)
+	match world.data["style"]:
+		"warehouse": _warehouse_extras()
+		"house": _house_extras()
+		"school": _school_extras()
 
 
 # شريط على كل حافة جدار، بلون الغرفة ليعرف اللاعب مكانه
@@ -130,6 +132,23 @@ func _house_extras() -> void:
 		# ستارتان
 		for offset in [-0.95, 0.95]:
 			box(side * 0.28 + Vector3(0.1, 1.5, 0.1), pos + inward * 0.12 + side * offset + Vector3(0, -0.05, 0), Color(0.5, 0.17, 0.2))
+
+
+func _school_extras() -> void:
+	var white := Color(0.88, 0.9, 0.86)
+	# خطوط الملعب في صالة الرياضة
+	for x in [15.2, 21.5, 27.8]:
+		box(Vector3(0.1, 0.012, 5.6), Vector3(x, 0.006, 39.0), white)
+	for z in [36.2, 41.8]:
+		box(Vector3(12.7, 0.012, 0.1), Vector3(21.5, 0.006, z), white)
+	# ممرات مرصوفة تتقاطع في الساحة
+	var paving := Color(0.45, 0.43, 0.38)
+	box(Vector3(2.0, 0.01, 14.0), Vector3(26.0, 0.004, 23.0), paving)
+	box(Vector3(16.0, 0.008, 2.0), Vector3(26.0, 0.003, 23.0), paving)
+	# سبورات على جدران الفصول
+	for board in [Vector3(5.06, 1.6, 19.5), Vector3(5.06, 1.6, 31.5), Vector3(46.94, 1.6, 31.5)]:
+		box(Vector3(0.08, 1.1, 2.6), board, Color(0.45, 0.3, 0.18))
+		box(Vector3(0.12, 0.9, 2.4), board, Color(0.1, 0.28, 0.2))
 
 
 func _warehouse_extras() -> void:

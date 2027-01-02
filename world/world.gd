@@ -51,7 +51,8 @@ func build(map_index: int, variation: int, victims: int) -> void:
 		grid.fill_solid_region(rect, false)
 		var center := Vector3(rect.position.x + rect.size.x / 2.0, 0, rect.position.y + rect.size.y / 2.0)
 		_box(Vector3(rect.size.x, 0.2, rect.size.y), center + Vector3(0, -0.1, 0), _materials[area[1]])
-		_box(Vector3(rect.size.x, 0.2, rect.size.y), center + Vector3(0, WALL_HEIGHT + 0.1, 0), _materials["ceiling"])
+		if area[1] != "yard":     # الساحة مفتوحة على السماء
+			_box(Vector3(rect.size.x, 0.2, rect.size.y), center + Vector3(0, WALL_HEIGHT + 0.1, 0), _materials["ceiling"])
 	_build_walls()
 	_find_edges()
 	decor = Decor.new()
@@ -77,8 +78,24 @@ func build(map_index: int, variation: int, victims: int) -> void:
 		lamp.light_color = lamp_color
 		add_child(lamp)
 		lamps.append(lamp)
+	for pos in data.get("posts", []):
+		_post(pos)
 	decor.build()
 	decor.finish()
+
+
+# عمود إنارة: عمود رفيع بمصباح في أعلاه
+func _post(pos: Vector2) -> void:
+	var size := Vector3(0.24, 2.9, 0.24)
+	_box(size, Vector3(pos.x, size.y / 2.0, pos.y), _materials["ceiling"])
+	block(Vector3(pos.x, 0, pos.y), size)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(pos.x, 3.2, pos.y)
+	lamp.omni_range = 7.0
+	lamp.light_energy = 0.75
+	lamp.light_color = lamp_color
+	add_child(lamp)
+	lamps.append(lamp)
 
 
 func tint_lamps(color: Color) -> void:
@@ -201,7 +218,6 @@ func _pattern(base: Color, tile_w: int, tile_h: int, shift: int, grain: float, l
 
 
 func _make_materials() -> void:
-	var house: bool = data["style"] == "house"
 	_materials.clear()
 	for area in areas:
 		var kind: String = area[1]
@@ -215,7 +231,8 @@ func _make_materials() -> void:
 			"carpet": _materials[kind] = _pattern(Color(0.46, 0.22, 0.34), 128, 128, 0, 0.28, 0.0)
 			"concrete": _materials[kind] = _pattern(Color(0.44, 0.46, 0.5), 128, 128, 0, 0.2, 0.3)
 			"plate": _materials[kind] = _pattern(Color(0.34, 0.37, 0.43), 32, 32, 0, 0.1, 0.45, 0.14)
-	if house:
+			"yard": _materials[kind] = _pattern(Color(0.26, 0.34, 0.28), 64, 64, 32, 0.3, 0.2)
+	if data["style"] != "warehouse":
 		_materials["wall"] = _pattern(data["wall"], 16, 128, 0, 0.06, 0.12)
 	else:
 		_materials["wall"] = _pattern(data["wall"], 64, 32, 32, 0.16, 0.3)

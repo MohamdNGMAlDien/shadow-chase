@@ -169,7 +169,7 @@ func _solo(as_hunter: bool) -> void:
 		game.bots[FIRST_BOT_ID + i] = true
 	screen.exit_button.visible = true
 	var first: int = 1 if as_hunter else FIRST_BOT_ID
-	_start_round(first, Balance.HIDE_SECONDS_SOLO, {}, [first], randi() % Maps.ALL.size(), menu.victim_count, menu.round_limit())
+	_start_round(first, Balance.HIDE_SECONDS_SOLO, {}, [first], menu.pick_map(), menu.victim_count, menu.round_limit())
 
 
 # مرحلة من المهام الفردية: أنت مع روبوتات بعددها المحدد
@@ -220,7 +220,7 @@ func _start_chase() -> void:
 	for i in hideouts.spots.size():
 		if hideouts.spots[i].occupant != 0:
 			hideouts.set_occupant.rpc(i, 0)
-	_start_round(1, Balance.HIDE_SECONDS_ONLINE, {}, [1], randi() % Maps.ALL.size(), players.get_child_count() - 1, menu.round_limit())
+	_start_round(1, Balance.HIDE_SECONDS_ONLINE, {}, [1], menu.pick_map(), players.get_child_count() - 1, menu.round_limit())
 
 
 # المضيف يبدأ جولة جديدة، وينتقل دور الصياد للاعب التالي
@@ -240,8 +240,8 @@ func _rematch() -> void:
 	var next_hunter: int = ids[(ids.find(game.hunter_id) + 1) % ids.size()]
 	var match_totals: Dictionary = {}
 	var match_hunted: Array = []
-	# الخريطة ثابتة طوال المباراة، وتتغير عشوائياً مع المباراة الجديدة
-	var map_index: int = randi() % Maps.ALL.size() if game.match_over else game.map_index
+	# الخريطة ثابتة طوال المباراة، وتُختار من جديد مع المباراة التالية
+	var map_index: int = menu.pick_map() if game.match_over else game.map_index
 	if not game.match_over:
 		match_totals = game.totals
 		match_hunted = game.hunted.duplicate()

@@ -85,6 +85,10 @@ func _run() -> void:
 	await _view(0, Vector3(14.5, 0, 24), 0.0, "9_house_corridor")
 	await _view(1, Vector3(17, 0, 20), 0.0, "10_warehouse_hall")
 	await _view(1, Vector3(6, 0, 16), 0.0, "11_warehouse_room")
+	# المدرسة المهجورة
+	for entry in [[Vector3(26, 0, 27), 0.0, "30_school_yard"], [Vector3(20, 0, 19), -PI * 0.75, "31_school_yard_corner"],
+			[Vector3(16, 0, 13.5), -PI / 2.0, "32_school_corridor"], [Vector3(16, 0, 42), -PI * 0.3, "33_school_gym"]]:
+		await _view(2, entry[0], entry[1], entry[2])
 	# الأصدقاء: غرفة انتظار فيها طلب صداقة، ثم النتائج، ثم صفحة الأصدقاء
 	main.queue_free()
 	await _frames(5)
