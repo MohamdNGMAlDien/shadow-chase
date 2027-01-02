@@ -141,11 +141,11 @@ func _devices() -> bool:
 	var first: int = devices.states.find(1)
 	me.position = devices.sites[first] + Vector3(0.9, 0.1, 0)
 	devices.progress[first] = 0.9
-	devices.set_holding(true)
+	main.touch.held = true      # كإصبع على زر «شغّل»
 	for i in 60:
 		await physics_frame
 	var one: bool = devices.states[first] == 2
-	devices.set_holding(false)
+	main.touch.held = false
 	# الصياد يخرّبه
 	hunter.unfreeze()
 	game.bots.erase(2)
