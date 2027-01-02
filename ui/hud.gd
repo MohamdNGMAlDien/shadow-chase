@@ -5,10 +5,11 @@ const Settings = preload("res://data/settings.gd")
 const Texts = preload("res://config/texts.gd")
 const Balance = preload("res://config/balance.gd")
 const Style = preload("res://ui/style.gd")
+const Banner = preload("res://ui/banner.gd")
 
 var main
-var lobby: Label
-var help: Label
+var lobby: Banner
+var help: Banner
 var menu_button: Button
 var overlay: ColorRect
 var exit_item: Button
@@ -22,8 +23,10 @@ func _ready() -> void:
 	Settings.load_data()
 	get_tree().set_quit_on_go_back(false)   # زر الرجوع يفتح القائمة أثناء اللعب
 
-	lobby = _label(30)
-	help = _label(30)
+	lobby = Banner.new()
+	add_child(lobby)
+	help = Banner.new()
+	add_child(help)
 
 	menu_button = Button.new()
 	Style.button(menu_button, "card", 24)
@@ -78,19 +81,6 @@ func _draw_menu_icon() -> void:
 		return
 	for y in [23.0, 34.0, 45.0]:
 		menu_button.draw_rect(Rect2(19, y - 2, 30, 4), Style.TEXT)
-
-
-func _label(font_size: int) -> Label:
-	var label := Label.new()
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 12)
-	label.visible = false
-	add_child(label)
-	return label
 
 
 func _item(box: VBoxContainer, text: String) -> Button:
@@ -154,18 +144,18 @@ func _process(_delta: float) -> void:
 				line += Texts.LOBBY_YOU
 			lines.append(line)
 		var total: int = lines.size()
-		lines.push_front(Texts.LOBBY_TITLE % [total, Balance.MAX_VICTIMS + 1])
 		if total < 2:
 			lines.append(Texts.LOBBY_NEED_PLAYER)
 		elif not multiplayer.is_server():
 			lines.append(Texts.LOBBY_WAIT_HOST)
-		lobby.text = "\n".join(lines)
+		lobby.set_text(Texts.LOBBY_TITLE % [total, Balance.MAX_VICTIMS + 1], "\n".join(lines))
 		lobby.offset_top = 80
 
 	help.visible = playing and game.active and not game.over and game.wait_left > 0.0
 	if help.visible:
 		var hunting: bool = multiplayer.get_unique_id() == game.hunter_id
-		help.text = Texts.HUNTER_HELP if hunting else Texts.VICTIM_HELP
+		var body: String = Texts.HUNTER_HELP if hunting else Texts.VICTIM_HELP
 		if not game.mission.is_empty():
-			help.text = "\n".join(game.mission["goals"].map(func(entry): return Texts.goal(entry, false)))
-		help.offset_top = 230 if hunting else 70
+			body = "\n".join(game.mission["goals"].map(func(entry): return "•  " + Texts.goal(entry)))
+		help.set_text(Texts.YOU_HUNTER if hunting else Texts.YOU_VICTIM, body)
+		help.offset_top = 230 if hunting else 84

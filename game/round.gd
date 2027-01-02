@@ -806,7 +806,7 @@ func _show_mission() -> void:
 	Profile.save_data(data)
 	var goals: Array = []
 	for i in mission["goals"].size():
-		goals.append(Texts.goal(mission["goals"][i], mask & (1 << i) != 0))
+		goals.append({"text": Texts.goal(mission["goals"][i]), "done": mask & (1 << i) != 0})
 	var chips: Array = [Texts.YOUR_ROUND % _score(me)["total"]]
 	if coins > 0:
 		chips.append(Texts.STARS_COINS % coins)

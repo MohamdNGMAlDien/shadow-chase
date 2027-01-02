@@ -119,7 +119,7 @@ func _run() -> void:
 	await _frames(30)
 	await _shot("25_mission_start")
 	main.game.safe[1] = true
-	main.game._finish.rpc("نجت الضحية!")
+	main.game._finish.rpc("نجا الهارب!")
 	await _frames(20)
 	await _shot("26_mission_result")
 	# التدريب: المفتاح على الأرض، ثم المنطقة الآمنة وحركة النصر

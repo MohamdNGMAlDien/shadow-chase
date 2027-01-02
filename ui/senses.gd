@@ -1,8 +1,9 @@
 extends CanvasLayer
-# ما يراه ويسمعه كل لاعب: رؤية الصياد، نبض القلب، الحواف الحمراء، أنفاس المختبئ
+# ما يراه ويسمعه كل لاعب: رؤية الصياد، نبض القلب، الحواف الحمراء، تنبيه القرب
 
 const Texts = preload("res://config/texts.gd")
 const Settings = preload("res://data/settings.gd")
+const Banner = preload("res://ui/banner.gd")
 const NEAR: float = 9.0
 const CLOSE: float = 5.0
 const BREATH_DISTANCE: float = 3.5
@@ -13,11 +14,10 @@ var edges: Control
 var danger: float = 0.0
 var heart: AudioStreamPlayer
 var sting: AudioStreamPlayer
-var breath: AudioStreamPlayer
 var slap: AudioStreamPlayer
 var beat: AudioStreamPlayer
 var pickup: AudioStreamPlayer
-var hint: Label
+var hint: Banner
 var _second_beat_in: float = -1.0
 var _hint_left: float = 0.0
 var _dark: bool = false
@@ -40,16 +40,10 @@ func _ready() -> void:
 	_muffle([heart, beat])
 	pickup = _sound("bell", 2.2, -8.0)
 	sting = _sound("bell", 0.6, 0.0)
-	breath = _sound("breath", 1.0, 4.0)
 	slap = _sound("slap", 1.0, 4.0)
 
-	hint = Label.new()
-	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	hint = Banner.new(Color("ffc857"), 30)
 	hint.offset_top = 150
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 46)
-	hint.add_theme_color_override("font_color", Color(1.0, 0.8, 0.1))
-	hint.visible = false
 	add_child(hint)
 
 
@@ -139,11 +133,7 @@ func _sense_targets(delta: float, hunter) -> void:
 			continue   # المنحني صامت فلا تنبيه
 		_breath_in = 3.5
 		_hint_left = 1.8
-		if player.hidden_in != null:
-			breath.play()
-			hint.text = Texts.BREATH_NEAR
-		else:
-			hint.text = Texts.TARGET_NEAR
+		hint.set_text(Texts.HIDDEN_NEAR if player.hidden_in != null else Texts.TARGET_NEAR)
 		Settings.vibrate(60)
 		return
 

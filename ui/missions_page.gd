@@ -5,6 +5,7 @@ signal chosen(id: String)
 
 const Missions = preload("res://config/missions.gd")
 const Maps = preload("res://world/maps.gd")
+const Stars = preload("res://ui/stars.gd")
 
 
 func title() -> String:
@@ -31,16 +32,17 @@ func fill(data: Dictionary) -> void:
 		start.disabled = not open
 		start.pressed.connect(func() -> void: chosen.emit(level["id"]))
 		row.add_child(start)
-		var goals: Array = []
-		for g in level["goals"].size():
-			goals.append(Texts.goal(level["goals"][g], mask & (1 << g) != 0))
-		var text := Style.label("\n".join(goals), 20, Style.TEXT if open else Style.MUTED)
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(text)
+		var stars := Stars.new(Missions.count(mask), level["goals"].size(), 34.0)
+		stars.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(stars)
+		var who := VBoxContainer.new()
+		who.custom_minimum_size.x = 300
+		who.alignment = BoxContainer.ALIGNMENT_CENTER
+		who.add_theme_constant_override("separation", 0)
+		who.add_child(Style.label("%d. %s" % [i + 1, Texts.LEVEL_NAMES[level["id"]]], 30, Style.LAMP if open else Style.MUTED, true))
 		var role: String = Texts.AS_VICTIM if level["role"] == "victim" else Texts.AS_HUNTER
-		var who := Style.label("%d. %s\n%s" % [i + 1, Maps.ALL[level["map"]]["name"], role], 28, Style.LAMP, true)
-		who.custom_minimum_size.x = 230
-		who.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		who.add_child(Style.label("%s  •  %s" % [Maps.ALL[level["map"]]["name"], role], 20, Style.MUTED))
 		row.add_child(who)
 	for text in [Texts.MORE_MISSIONS, Texts.NEXT_CHAPTER]:
 		var soon := tile(Style.PANEL_SOFT, 18)

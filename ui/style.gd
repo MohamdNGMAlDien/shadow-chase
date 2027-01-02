@@ -13,15 +13,17 @@ const MUTED := Color("a7b0d6")
 const SAFE := Color("4fd18b")
 const DANGER := Color("e5533d")
 
-# يُستعمل إن وُضع الملف في المشروع، وإلا فخط المحرك
-const FONT_PATH: String = "res://fonts/Cairo.ttf"
+# خط Cairo (رخصة OFL)، متغير الوزن. وخط النصوص الافتراضي نفسه في fonts/cairo_ui.tres
+const FONT: FontFile = preload("res://fonts/Cairo.ttf")
+const WEIGHT: int = 0x77676874   # محور الوزن wght
 
 
 static func font(heavy: bool = false) -> Font:
 	var variation := FontVariation.new()
-	variation.base_font = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else ThemeDB.fallback_font
-	if heavy:
-		variation.variation_embolden = 0.8
+	variation.base_font = FONT
+	variation.variation_opentype = {WEIGHT: 800 if heavy else 600}
+	variation.spacing_top = -4
+	variation.spacing_bottom = -4
 	return variation
 
 

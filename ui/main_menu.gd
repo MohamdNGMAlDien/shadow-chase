@@ -96,6 +96,7 @@ func _build_friends_view(box: VBoxContainer) -> void:
 
 func _build_solo_view(box: VBoxContainer) -> void:
 	_button(box, Texts.MISSIONS, "primary", 34, 86).pressed.connect(func() -> void: open_page(MissionsPage))
+	box.add_child(Style.label(Texts.FREE_PLAY, 24, Style.MUTED))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)

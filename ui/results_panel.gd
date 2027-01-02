@@ -2,6 +2,7 @@ extends ColorRect
 # لوحة النتائج: العنوان، تفصيل نقاطي، ثم ترتيب اللاعبين
 
 const Style = preload("res://ui/style.gd")
+const Stars = preload("res://ui/stars.gd")
 
 var _column: VBoxContainer
 
@@ -56,6 +57,11 @@ func present(data: Dictionary) -> void:
 		line.add_child(name_label)
 		_column.add_child(row)
 	# أهداف المرحلة في المهام الفردية
-	for text in data.get("goals", []):
-		_column.add_child(Style.label(text, 30, Style.LAMP if text.begins_with("★") else Style.MUTED, true))
+	for goal in data.get("goals", []):
+		var line := HBoxContainer.new()
+		line.alignment = BoxContainer.ALIGNMENT_CENTER
+		line.add_theme_constant_override("separation", 16)
+		line.add_child(Style.label(goal["text"], 28, Style.TEXT if goal["done"] else Style.MUTED, true))
+		line.add_child(Stars.new(1 if goal["done"] else 0, 1, 24.0))
+		_column.add_child(line)
 	visible = true

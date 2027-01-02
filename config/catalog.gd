@@ -27,8 +27,8 @@ const COLLECTIBLES: Array = [
 const ACHIEVEMENTS: Array = [
 	{"name": "أول نجاة", "text": "انجُ مرة", "stat": "escapes", "goal": 1},
 	{"name": "خبير التخفي", "text": "انجُ 10 مرات", "stat": "escapes", "goal": 10},
-	{"name": "أول قبضة", "text": "اقبض على ضحية", "stat": "catches", "goal": 1},
-	{"name": "صياد ماهر", "text": "اقبض على 25 ضحية", "stat": "catches", "goal": 25},
+	{"name": "أول قبضة", "text": "اقبض على هارب", "stat": "catches", "goal": 1},
+	{"name": "صياد ماهر", "text": "اقبض على 25 هارباً", "stat": "catches", "goal": 25},
 	{"name": "جامع البلّور", "text": "التقط 20 بلّورة", "stat": "collect:gem", "goal": 20},
 	{"name": "صائد الكنوز", "text": "اكتشف كل التحف النادرة", "stat": "rares", "goal": 4},
 	{"name": "مواظب", "text": "العب 50 جولة", "stat": "rounds", "goal": 50},
