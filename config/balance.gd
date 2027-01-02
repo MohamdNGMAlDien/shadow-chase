@@ -45,6 +45,11 @@ const LISTEN_FIRST: float = 10.0   # أول إنصات في الجولة
 const LISTEN_WARNING: float = 1.5  # مهلة للضحايا قبل ظهورهم، والصياد ثابت
 const LISTEN_SHOW: float = 2.0
 
+const STAR_COINS: int = 10         # عملات كل نجمة جديدة في المهام
+# صعوبة المهام: ما لم يذكر هنا يبقى على قيمته العادية
+const DIFFICULTY: Dictionary = {
+	"easy": {"pace": 0.82, "sight": 7.0, "dodge_window": 1.8, "listen": 1.4, "hide": 15.0, "bot_dodge": 0.35},
+}
 const TRAINING_REWARD: int = 20    # عملات أول إتمام لكل تدريب
 const ZONE_HALF := Vector2(0.9, 0.7)   # نصف مستطيل المنطقة الآمنة
 

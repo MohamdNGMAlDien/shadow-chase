@@ -12,6 +12,7 @@ const Markers = preload("res://game/markers.gd")
 const BotAI = preload("res://game/bot_ai.gd")
 const Settings = preload("res://data/settings.gd")
 const Profile = preload("res://data/profile.gd")
+const Missions = preload("res://config/missions.gd")
 
 var main
 var active: bool = false
@@ -61,6 +62,8 @@ var map_index: int = 0
 var catches: int = 0
 var awarded: bool = false
 var training: bool = false           # جولة «تعلّم اللعب»: يقودها game/tutorial.gd
+var mission: Dictionary = {}        # المرحلة الجارية من config/missions.gd، وفارغ خارج المهام
+var seen_me: bool = false           # هل ظهر لي «تم كشفك!» في هذه الجولة
 var listen_cooldown: float = 0.0
 var listen_in: float = -1.0
 var reveal_left: float = 0.0
@@ -77,6 +80,11 @@ func _player(id: int):
 
 func _local_id() -> int:
 	return multiplayer.get_unique_id()
+
+
+# رقم تغيّره صعوبة المهمة، وإلا فالقيمة العادية
+func tune(key: String, normal: float) -> float:
+	return Balance.DIFFICULTY.get(mission.get("difficulty", ""), {}).get(key, normal)
 
 
 func is_done(id: int) -> bool:
@@ -117,6 +125,7 @@ func _reset() -> void:
 	items_spawned = false
 	final_phase = false
 	awarded = false
+	seen_me = false
 	golden_index = -1
 	pending_victim = 0
 	dodge_left = 0.0
@@ -155,6 +164,8 @@ func start_round(hunter: int, delay: float, match_totals: Dictionary, match_hunt
 	listen_cooldown = Balance.LISTEN_FIRST
 	round_length = Balance.round_seconds(victims)
 	listen_wait = Balance.listen_cooldown(victims)
+	if bots.has(hunter):
+		listen_wait *= tune("listen", 1.0)
 	time_left = round_length
 	# الترتيب نفسه عند جميع الأجهزة، فلا يبدأ لاعبان في المكان نفسه
 	var order: Array = _ids()
@@ -421,7 +432,7 @@ func _begin_catch(victim: int) -> void:
 		_caught.rpc(victim)
 		return
 	pending_victim = victim
-	pending_left = Balance.DODGE_WINDOW + Balance.TOLERANCE
+	pending_left = tune("dodge_window", Balance.DODGE_WINDOW) + Balance.TOLERANCE
 	if bots.has(victim):
 		bot_ai.on_catch_started(victim)
 	_catch_started.rpc(victim)
@@ -452,12 +463,13 @@ func _catch_started(victim: int) -> void:
 	for id in [victim, hunter_id]:
 		var player = _player(id)
 		if player != null:
-			player.freeze(Balance.DODGE_WINDOW + Balance.TOLERANCE)
+			player.freeze(tune("dodge_window", Balance.DODGE_WINDOW) + Balance.TOLERANCE)
 	var lunger = _player(hunter_id)
 	if lunger != null:
 		lunger.act("Dodge_Forward", 0.6)
 	if victim == _local_id():
-		dodge_left = Balance.DODGE_WINDOW
+		dodge_left = tune("dodge_window", Balance.DODGE_WINDOW)
+		seen_me = true
 	_say(Texts.LUNGE, 1.0)
 
 
@@ -720,6 +732,9 @@ func _show_board() -> void:
 		var id: int = int(str(player.name))
 		ids.append(id)
 		totals[id] = totals.get(id, 0) + _score(id)["total"]
+	if not mission.is_empty():
+		_show_mission()
+		return
 	var planned: int = Scoring.planned_rounds(ids.size(), round_limit)
 	match_over = hunted.size() >= planned
 	ids.sort_custom(func(a, b): return totals[a] > totals[b])
@@ -741,6 +756,28 @@ func _show_board() -> void:
 	chips.append_array(mine["lines"])
 	main.screen.show_results({"title": title, "subtitle": subtitle, "chips": chips, "rows": rows})
 	main.screen.rematch_button.text = Texts.NEW_MATCH if match_over else Texts.NEXT_ROUND
+
+
+# نتيجة المرحلة: النجوم بدل ترتيب اللاعبين
+func _show_mission() -> void:
+	var me: int = _local_id()
+	var mask: int = Missions.earned(mission, {
+		"escaped": safe.has(me), "items": items_by.get(me, 0) + golden_by.get(me, 0), "seen": seen_me or caught.has(me),
+		"caught": catches, "victims": victim_total, "time_left": time_left, "round_length": round_length,
+	})
+	var data: Dictionary = Profile.load_data()
+	var coins: int = Missions.record(data, mission["id"], mask)
+	Profile.save_data(data)
+	var goals: Array = []
+	for i in mission["goals"].size():
+		goals.append(Texts.goal(mission["goals"][i], mask & (1 << i) != 0))
+	var chips: Array = [Texts.YOUR_ROUND % _score(me)["total"]]
+	if coins > 0:
+		chips.append(Texts.STARS_COINS % coins)
+	main.screen.show_results({"title": Texts.MISSION_DONE if mask > 0 else Texts.MISSION_FAILED,
+		"subtitle": message, "chips": chips, "rows": [], "goals": goals})
+	var last: bool = Missions.index_of(mission["id"]) == Missions.LEVELS.size() - 1
+	main.screen.rematch_button.text = Texts.RETRY if mask == 0 else (Texts.TO_MISSIONS if last else Texts.NEXT_LEVEL)
 
 
 @rpc("authority", "call_local", "reliable")

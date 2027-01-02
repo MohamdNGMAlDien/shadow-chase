@@ -5,6 +5,7 @@ const Balance = preload("res://config/balance.gd")
 const Texts = preload("res://config/texts.gd")
 const Scoring = preload("res://game/scoring.gd")
 const Maps = preload("res://world/maps.gd")
+const Missions = preload("res://config/missions.gd")
 const Catalog = preload("res://config/catalog.gd")
 const Profile = preload("res://data/profile.gd")
 
@@ -78,8 +79,32 @@ func _profile() -> void:
 	_check("removed", Profile.is_friend(data, other), false)
 	_check("saved uid stays", Profile.load_data()["uid"], Profile.load_data()["uid"])
 	_check("uid made", Profile.valid_uid(Profile.load_data()["uid"]), true)
+	_missions()
 	for look in Catalog.LOOKS:
 		_check("model " + look["id"], ResourceLoader.exists("res://characters/" + look["model"] + ".glb"), true)
+
+
+func _missions() -> void:
+	var result: Dictionary = {"escaped": true, "items": 2, "seen": false, "caught": 0, "victims": 1, "time_left": 100.0, "round_length": 180.0}
+	var first: Dictionary = Missions.LEVELS[0]
+	_check("all stars", Missions.earned(first, result), 7)
+	result["escaped"] = false
+	_check("no escape no stars", Missions.earned(first, result), 0)
+	var hunt: Dictionary = {"escaped": false, "items": 0, "seen": false, "caught": 1, "victims": 2, "time_left": 100.0, "round_length": 180.0}
+	_check("one catch", Missions.earned(Missions.LEVELS[1], hunt), 1)
+	hunt["caught"] = 2
+	_check("all early", Missions.earned(Missions.LEVELS[1], hunt), 7)
+	hunt["time_left"] = 20.0
+	_check("all late", Missions.earned(Missions.LEVELS[1], hunt), 3)
+	var data: Dictionary = Profile.DEFAULTS.duplicate(true)
+	_check("locked", Missions.unlocked(data, 1), false)
+	_check("first coins", Missions.record(data, "c1_1", 1), 10)
+	_check("unlocked", Missions.unlocked(data, 1), true)
+	_check("new star only", Missions.record(data, "c1_1", 5), 10)
+	_check("no repeat", Missions.record(data, "c1_1", 7), 10)
+	_check("done", Missions.record(data, "c1_1", 7), 0)
+	for level in Missions.LEVELS:
+		_check("goals " + level["id"], level["goals"].size(), 3)
 
 
 func _tiers() -> void:

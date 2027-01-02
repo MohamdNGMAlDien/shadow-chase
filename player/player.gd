@@ -30,6 +30,7 @@ var is_crouching: bool = false
 var _knock: Vector3 = Vector3.ZERO
 var _knock_until: int = 0
 var is_bot: bool = false
+var pace: float = 1.0        # أبطأ للآليين في المهام السهلة
 var bot_direction: Vector3 = Vector3.ZERO
 var is_hunter: bool = false
 var flashlight: SpotLight3D
@@ -362,7 +363,7 @@ func _move(delta: float) -> void:
 		direction = Vector3.ZERO
 	var speed: float = Balance.HUNTER_SPEED if is_hunter else Balance.SPEED
 	if is_bot:
-		speed = Balance.BOT_SPEED
+		speed = Balance.BOT_SPEED * pace
 	if is_crouching:
 		speed = Balance.CROUCH_SPEED
 	if Time.get_ticks_msec() < _boost_until:

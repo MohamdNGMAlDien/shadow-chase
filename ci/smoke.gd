@@ -4,6 +4,8 @@ const ProfilePage = preload("res://ui/profile_page.gd")
 const StorePage = preload("res://ui/store_page.gd")
 const CollectionPage = preload("res://ui/collection_page.gd")
 const FriendsPage = preload("res://ui/friends_page.gd")
+const MissionsPage = preload("res://ui/missions_page.gd")
+const Missions = preload("res://config/missions.gd")
 # تجربة آلية على GitHub: تشغّل جولات على كل خريطة لكشف الأخطاء البرمجية
 
 
@@ -67,6 +69,38 @@ func _training(role: String) -> bool:
 	return ok
 
 
+# يشغّل كل مرحلة قليلاً ثم ينهيها بفوز مصطنع، ويتأكد من حفظ النجوم
+func _missions() -> bool:
+	var data: Dictionary = Profile.load_data()
+	data["missions"] = {}
+	Profile.save_data(data)
+	for level in Missions.LEVELS:
+		var main = load("res://main.tscn").instantiate()
+		root.add_child(main)
+		await process_frame
+		main.start_mission(level["id"])
+		for i in 1200:
+			await physics_frame
+		var game = main.game
+		if not game.over:
+			if level["role"] == "victim":
+				game.safe[1] = true
+			else:
+				game.catches = game.victim_total
+			game._finish.rpc("test")
+		await process_frame
+		var stars: int = Profile.load_data()["missions"].get(level["id"], 0)
+		var won: bool = game.safe.has(1) or level["role"] == "hunter"
+		if won and (stars == 0 or not main.screen.results.visible):
+			printerr("SMOKE FAIL: mission ", level["id"], " stars ", stars)
+			return false
+		print("mission ok ", level["id"], " stars ", stars)
+		main.queue_free()
+		for i in 5:
+			await process_frame
+	return true
+
+
 # يفتح كل صفحة، ويتأكد أنها داخل الشاشة، ويجرب الشراء
 func _pages(main, view: Rect2) -> void:
 	var data: Dictionary = Profile.load_data()
@@ -74,7 +108,7 @@ func _pages(main, view: Rect2) -> void:
 	for i in 6:
 		Profile.add_friend(data, "%016x" % (i + 1), "صديق %d" % i, "rogue")
 	Profile.save_data(data)
-	for script in [ProfilePage, StorePage, CollectionPage, FriendsPage]:
+	for script in [ProfilePage, StorePage, CollectionPage, FriendsPage, MissionsPage]:
 		main.menu.open_page(script)
 		for i in 5:
 			await process_frame
@@ -109,6 +143,11 @@ func _run() -> void:
 			quit(1)
 			return
 	print("training ok")
+	Engine.time_scale = 4.0
+	if not await _missions():
+		quit(1)
+		return
+	Engine.time_scale = 1.0
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame

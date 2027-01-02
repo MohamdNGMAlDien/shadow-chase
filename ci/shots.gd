@@ -34,6 +34,11 @@ func _run() -> void:
 	await _shot("1_menu_solo")
 	main.menu.show_view("friends")
 	await _shot("1_menu_friends")
+	main.menu.open_page(load("res://ui/missions_page.gd"))
+	await _frames(20)
+	await _shot("24_missions")
+	main.menu.close_page()
+	await _frames(3)
 	main.menu.show_view("main")
 	var data: Dictionary = load("res://data/profile.gd").load_data()
 	data.merge({"points": 640, "coins": 95, "rounds": 14, "escapes": 6, "catches": 9, "matches": 3, "wins": 1,
@@ -104,6 +109,19 @@ func _run() -> void:
 	await _shot("23_friends_page")
 	main.multiplayer.multiplayer_peer.close()
 	main.multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	# مرحلة من المهام: أهدافها أول الجولة ثم نتيجتها
+	main.queue_free()
+	await _frames(5)
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(10)
+	main.start_mission("c1_1")
+	await _frames(30)
+	await _shot("25_mission_start")
+	main.game.safe[1] = true
+	main.game._finish.rpc("نجت الضحية!")
+	await _frames(20)
+	await _shot("26_mission_result")
 	# التدريب: المفتاح على الأرض، ثم المنطقة الآمنة وحركة النصر
 	main.queue_free()
 	await _frames(5)

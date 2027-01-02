@@ -55,4 +55,7 @@ func present(data: Dictionary) -> void:
 		name_label.text = "%d. %s   " % [i + 1, entry["name"]]
 		line.add_child(name_label)
 		_column.add_child(row)
+	# أهداف المرحلة في المهام الفردية
+	for text in data.get("goals", []):
+		_column.add_child(Style.label(text, 30, Style.LAMP if text.begins_with("★") else Style.MUTED, true))
 	visible = true

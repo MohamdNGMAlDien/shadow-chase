@@ -13,6 +13,8 @@ const WorldScript = preload("res://world/world.gd")
 const PlayerScript = preload("res://player/player.gd")
 const SpectateScript = preload("res://player/spectate.gd")
 const Transport = preload("res://net/transport.gd")
+const Missions = preload("res://config/missions.gd")
+const MainMenu = preload("res://ui/main_menu.gd")
 const DiscoveryScript = preload("res://net/discovery.gd")
 const ScreenScript = preload("res://ui/screen.gd")
 const SensesScript = preload("res://ui/senses.gd")
@@ -24,6 +26,7 @@ const TutorialScript = preload("res://game/tutorial.gd")
 const FriendsScript = preload("res://net/friends.gd")
 
 static var notice: String = ""       # رسالة تبقى بعد العودة للقائمة
+static var queued_mission: String = ""   # مرحلة تبدأ بعد إعادة بناء المشهد
 
 var names: Dictionary = {}           # أسماء اللاعبين حسب رقمهم
 var looks: Dictionary = {}           # أشكالهم المختارة حسب رقمهم
@@ -93,6 +96,9 @@ func _ready() -> void:
 	if notice != "":
 		screen.status.show_message(notice)
 		notice = ""
+	if queued_mission != "":
+		start_mission.call_deferred(queued_mission)
+		queued_mission = ""
 	multiplayer.peer_connected.connect(_on_peer_joined)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	multiplayer.connected_to_server.connect(_on_connected)
@@ -134,6 +140,7 @@ func _build_screen() -> void:
 	menu.host_requested.connect(_host)
 	menu.join_requested.connect(_join)
 	menu.solo_requested.connect(_solo)
+	menu.mission_requested.connect(start_mission)
 	menu.learn_requested.connect(func() -> void: tutorial.open())
 	screen.exit_pressed.connect(_leave_game)
 	screen.rematch_pressed.connect(_rematch)
@@ -156,6 +163,33 @@ func _solo(as_hunter: bool) -> void:
 	screen.exit_button.visible = true
 	var first: int = 1 if as_hunter else FIRST_BOT_ID
 	_start_round(first, Balance.HIDE_SECONDS_SOLO, {}, [first], randi() % Maps.ALL.size(), menu.victim_count, menu.round_limit())
+
+
+# مرحلة من المهام الفردية: أنت مع روبوتات بعددها المحدد
+func start_mission(id: String) -> void:
+	var level: Dictionary = Missions.LEVELS[Missions.index_of(id)]
+	multiplayer.multiplayer_peer = Transport.offline()
+	_start_game()
+	game.mission = level
+	for i in level["victims"]:
+		_spawn(FIRST_BOT_ID + i, true)
+		game.bots[FIRST_BOT_ID + i] = true
+		players.get_node(str(FIRST_BOT_ID + i)).pace = game.tune("pace", 1.0)
+	var hunter: int = 1 if level["role"] == "hunter" else FIRST_BOT_ID
+	_start_round(hunter, game.tune("hide", Balance.HIDE_SECONDS_SOLO), {}, [hunter], level["map"], level["victims"], 0)
+
+
+# بعد نتيجة المرحلة: إعادة، أو التالية، أو صفحة المهام
+func _after_mission() -> void:
+	var index: int = Missions.index_of(game.mission["id"])
+	var data: Dictionary = Profile.load_data()
+	if data["missions"].get(game.mission["id"], 0) == 0 or screen.rematch_button.text == Texts.RETRY:
+		queued_mission = game.mission["id"]
+	elif index + 1 < Missions.LEVELS.size():
+		queued_mission = Missions.LEVELS[index + 1]["id"]
+	else:
+		MainMenu.reopen_missions = true
+	get_tree().reload_current_scene()
 
 
 # جولة تدريب على خريطة البيت، بلا وقت ولا خسارة
@@ -185,6 +219,9 @@ func _start_chase() -> void:
 # المضيف يبدأ جولة جديدة، وينتقل دور الصياد للاعب التالي
 func _rematch() -> void:
 	if not multiplayer.is_server() or not game.over:
+		return
+	if not game.mission.is_empty():
+		_after_mission()
 		return
 	var ids: Array = []
 	for player in players.get_children():
@@ -262,6 +299,8 @@ func _on_server_left() -> void:
 
 
 func _leave_game() -> void:
+	if not game.mission.is_empty():
+		MainMenu.reopen_missions = true
 	# من قُبض عليه وخرج مبكراً يأخذ نقاطه
 	if game.active and game.is_done(multiplayer.get_unique_id()):
 		game.award()

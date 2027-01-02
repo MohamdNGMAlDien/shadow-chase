@@ -14,6 +14,7 @@ const DEFAULTS: Dictionary = {
 	"training_done": [],
 	"uid": "",                                           # معرّف ثابت يميز اللاعب عن غيره
 	"friends": {},                                       # المعرّف: {name, look, games}
+	"missions": {},                                      # معرّف المرحلة: نجومها كخانات بت
 }
 
 static var path: String = "user://profile.cfg"   # يغيره اختبار اللاعبين على جهاز واحد

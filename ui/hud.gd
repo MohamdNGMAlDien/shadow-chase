@@ -166,4 +166,6 @@ func _process(_delta: float) -> void:
 	if help.visible:
 		var hunting: bool = multiplayer.get_unique_id() == game.hunter_id
 		help.text = Texts.HUNTER_HELP if hunting else Texts.VICTIM_HELP
+		if not game.mission.is_empty():
+			help.text = "\n".join(game.mission["goals"].map(func(entry): return Texts.goal(entry, false)))
 		help.offset_top = 230 if hunting else 70

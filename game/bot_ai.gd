@@ -25,7 +25,7 @@ func reset() -> void:
 # ---------- أحداث من الجولة ----------
 
 func on_catch_started(victim: int) -> void:
-	dodge_in = 0.4 if randf() < 0.6 else -1.0
+	dodge_in = 0.4 if randf() < game.tune("bot_dodge", 0.6) else -1.0
 
 
 func on_dodged(victim: int) -> void:
@@ -90,7 +90,8 @@ func _hunt(bot) -> void:
 	# يطارد أقرب من يراه
 	var target = null
 	for player in game.main.players.get_children():
-		if player != bot and player.hidden_in == null and not game.is_done(int(str(player.name))) and game.sees(bot, player):
+		if player != bot and player.hidden_in == null and not game.is_done(int(str(player.name))) \
+				and bot.position.distance_to(player.position) <= game.tune("sight", Balance.VIEW_RANGE) and game.sees(bot, player):
 			if target == null or bot.position.distance_to(player.position) < bot.position.distance_to(target.position):
 				target = player
 	if target != null:

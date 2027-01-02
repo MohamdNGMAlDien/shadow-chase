@@ -33,6 +33,31 @@ const DEFAULT_NAME: String = "لاعب"
 const WITH_FRIENDS: String = "مع الأصدقاء"
 const SOLO: String = "لعب فردي"
 
+# ---------- المهام ----------
+const MISSIONS: String = "المهام"
+const CHAPTER_ONE: String = "الفصل الأول  •  سهل"
+const PLAY: String = "ابدأ"
+const LOCKED: String = "مقفلة"
+const MORE_MISSIONS: String = "مهام وخرائط جديدة قريباً"
+const NEXT_CHAPTER: String = "الفصل التالي قريباً"
+const MISSION_DONE: String = "نجحت المرحلة!"
+const MISSION_FAILED: String = "لم تنجح المرحلة"
+const STARS_COINS: String = "نجوم جديدة: +%d عملة"
+const NEXT_LEVEL: String = "المرحلة التالية"
+const RETRY: String = "أعد المحاولة"
+const TO_MISSIONS: String = "صفحة المهام"
+const GOALS: Dictionary = {
+	"escape": "انجُ", "fast_escape": "انجُ قبل منتصف الوقت", "items": "التقط %d قطع",
+	"unseen": "لا تدعه يكشفك", "catch": "اقبض على %d", "fast_catch": "اقبض على الجميع قبل منتصف الوقت",
+}
+
+
+static func goal(entry: Array, done: bool) -> String:
+	var text: String = GOALS[entry[0]]
+	if "%d" in text:
+		text = text % entry[1]
+	return ("★  " if done else "☆  ") + text
+
 # ---------- الأصدقاء ----------
 const MY_FRIENDS: String = "أصدقائي (%d)"
 const FRIENDS: String = "أصدقائي"

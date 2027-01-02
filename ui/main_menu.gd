@@ -5,6 +5,7 @@ signal host_requested
 signal join_requested
 signal learn_requested
 signal solo_requested(as_hunter: bool)
+signal mission_requested(id: String)
 
 const Balance = preload("res://config/balance.gd")
 const Texts = preload("res://config/texts.gd")
@@ -15,7 +16,9 @@ const ProfilePage = preload("res://ui/profile_page.gd")
 const StorePage = preload("res://ui/store_page.gd")
 const CollectionPage = preload("res://ui/collection_page.gd")
 const FriendsPage = preload("res://ui/friends_page.gd")
+const MissionsPage = preload("res://ui/missions_page.gd")
 
+static var reopen_missions: bool = false   # للعودة إلى صفحة المهام بعد مرحلة
 static var view: String = "main"   # main أو friends أو solo، وتبقى بعد الخروج من اللعبة
 
 var victim_count: int = Balance.DEFAULT_BOT_VICTIMS    # للتجربة الفردية
@@ -41,6 +44,9 @@ func _ready() -> void:
 	_build_actions()
 	_build_profile()
 	show_view(view)
+	if reopen_missions:
+		reopen_missions = false
+		open_page.call_deferred(MissionsPage)
 
 
 func _build_actions() -> void:
@@ -89,6 +95,7 @@ func _build_friends_view(box: VBoxContainer) -> void:
 
 
 func _build_solo_view(box: VBoxContainer) -> void:
+	_button(box, Texts.MISSIONS, "primary", 34, 86).pressed.connect(func() -> void: open_page(MissionsPage))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
@@ -188,6 +195,10 @@ func open_page(script: GDScript) -> void:
 	layer.layer = 8
 	add_child(layer)
 	page = script.new()
+	if page.has_signal("chosen"):
+		page.chosen.connect(func(id: String) -> void:
+			close_page()
+			mission_requested.emit(id))
 	layer.add_child(page)
 	page.tree_exited.connect(func() -> void:
 		page = null
