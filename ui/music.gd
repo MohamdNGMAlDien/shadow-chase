@@ -13,8 +13,9 @@ var wanted: bool = true
 
 
 func _ready() -> void:
-	STREAM.loop = true
-	stream = STREAM
+	var track: AudioStreamOggVorbis = STREAM.duplicate()
+	track.loop = true
+	stream = track
 	volume_db = SILENT
 	play(_resume_at)
 
