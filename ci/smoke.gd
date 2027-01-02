@@ -3,6 +3,7 @@ const Profile = preload("res://data/profile.gd")
 const ProfilePage = preload("res://ui/profile_page.gd")
 const StorePage = preload("res://ui/store_page.gd")
 const CollectionPage = preload("res://ui/collection_page.gd")
+const FriendsPage = preload("res://ui/friends_page.gd")
 # تجربة آلية على GitHub: تشغّل جولات على كل خريطة لكشف الأخطاء البرمجية
 
 
@@ -70,8 +71,10 @@ func _training(role: String) -> bool:
 func _pages(main, view: Rect2) -> void:
 	var data: Dictionary = Profile.load_data()
 	data["coins"] = 500
+	for i in 6:
+		Profile.add_friend(data, "%016x" % (i + 1), "صديق %d" % i, "rogue")
 	Profile.save_data(data)
-	for script in [ProfilePage, StorePage, CollectionPage]:
+	for script in [ProfilePage, StorePage, CollectionPage, FriendsPage]:
 		main.menu.open_page(script)
 		for i in 5:
 			await process_frame
@@ -117,23 +120,36 @@ func _run() -> void:
 		await process_frame
 	# لا يخرج شيء من القائمة عن الشاشة
 	var view: Rect2 = main.get_viewport().get_visible_rect()
-	for node in main.menu.find_children("*", "Control", true, false) + main.discovery.panel.find_children("*", "Control", true, false):
-		if node.is_visible_in_tree() and not view.grow(1.0).encloses(node.get_global_rect()):
-			printerr("SMOKE FAIL: off screen ", node.get_class(), " ", node.get_global_rect())
-			quit(1)
-			return
+	for id in ["main", "solo", "friends"]:
+		main.menu.show_view(id)
+		for i in 5:
+			await process_frame
+		for node in main.menu.find_children("*", "Control", true, false) + main.discovery.panel.find_children("*", "Control", true, false):
+			if node.is_visible_in_tree() and not view.grow(1.0).encloses(node.get_global_rect()):
+				printerr("SMOKE FAIL: off screen ", id, " ", node.get_class(), " ", node.get_global_rect())
+				quit(1)
+				return
+	if not main.menu.back() or main.menu.view != "main" or main.menu.back():
+		printerr("SMOKE FAIL: back")
+		quit(1)
+		return
 	print("layout ok")
 	await _pages(main, view)
 	# إعلان غرفة وهمية: يجب أن يظهر في القائمة
+	main.menu.show_view("friends")
 	var beacon := PacketPeerUDP.new()
 	beacon.set_dest_address("127.0.0.1", 7778)
 	for i in 10:
 		await process_frame
-		beacon.put_packet("SHADOWCHASE1|1|test".to_utf8_buffer())
+		beacon.put_packet("SHADOWCHASE1|1|test|0000000000000001".to_utf8_buffer())
 	for i in 3:
 		await process_frame
 	if main.discovery.rooms.is_empty():
 		printerr("SMOKE FAIL: room not discovered")
+		quit(1)
+		return
+	if not main.discovery._buttons[0].text.begins_with("★"):
+		printerr("SMOKE FAIL: friend room not marked")
 		quit(1)
 		return
 	print("discovery ok")

@@ -2,6 +2,8 @@ extends SceneTree
 # لعبة جماعية حقيقية بين عمليتين على الجهاز نفسه: مضيف ومنضم
 # التشغيل: --script ci/net.gd -- host   أو   -- join
 
+const Profile = preload("res://data/profile.gd")
+
 var main
 
 
@@ -25,6 +27,9 @@ func _until(condition: Callable, seconds: float) -> bool:
 
 
 func _run(hosting: bool) -> void:
+	# العمليتان على جهاز واحد، فلكل منهما ملف ومعرّف
+	Profile.path = "user://net_%s.cfg" % ("host" if hosting else "join")
+	DirAccess.remove_absolute(Profile.path)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -64,6 +69,17 @@ func _run(hosting: bool) -> void:
 		main.presence.mute = false
 	if not await _until(func() -> bool: return main.game.over and main.game.totals.size() == 2, 30.0):
 		return _fail("no scoreboard")
+	# طلب صداقة بين الجولتين: المنضم يطلب والمضيف يقبل
+	if hosting:
+		if not await _until(func() -> bool: return not main.friends.incoming.is_empty(), 10.0):
+			return _fail("no friend request")
+		main.friends.answer(main.friends.incoming.keys()[0], true)
+	else:
+		await _until(func() -> bool: return false, 0.5)
+		main.friends.ask(1)
+	if not await _until(func() -> bool: return Profile.load_data()["friends"].size() == 1, 10.0):
+		return _fail("not friends")
+	await _until(func() -> bool: return false, 1.0)
 	# المنضم يغادر ثم يعود دون إعادة إنشاء الغرفة
 	if hosting:
 		if not await _until(func() -> bool: return main.players.get_child_count() == 1, 20.0):
@@ -102,6 +118,9 @@ func _run(hosting: bool) -> void:
 			return _fail("round not ended for absent hunter")
 		main.presence.mute = false
 		await _drop()
+	var friends: Dictionary = Profile.load_data()["friends"]
+	if friends.size() != 1 or friends.values()[0]["games"] != 1:
+		return _fail("games together " + str(friends))
 	print("NET OK ", "host" if hosting else "join")
 	quit()
 

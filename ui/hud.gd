@@ -126,7 +126,7 @@ func open(value: bool) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if main.menu.close_page() or main.tutorial.close():
+		if main.menu.close_page() or main.tutorial.close() or main.menu.back():
 			return
 		if overlay.visible:
 			open(false)

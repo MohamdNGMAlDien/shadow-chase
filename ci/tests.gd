@@ -64,6 +64,20 @@ func _profile() -> void:
 	Profile.collect(data, "ruby", 1)
 	_check("gems", Profile.progress(data, "collect:gem"), 3)
 	_check("rares", Profile.progress(data, "rares"), 1)
+	# الأصدقاء
+	data["uid"] = "aaaaaaaaaaaaaaaa"
+	var other: String = "0123456789abcdef"
+	_check("bad uid", Profile.add_friend(data, "x|y", "a", ""), false)
+	_check("not myself", Profile.add_friend(data, data["uid"], "a", ""), false)
+	_check("add friend", Profile.add_friend(data, other, "سالم", "mage_sea"), true)
+	Profile.played_with(data, other)
+	Profile.add_friend(data, other, "سالم الجديد", "rogue")
+	_check("renamed", data["friends"][other]["name"], "سالم الجديد")
+	_check("games kept", data["friends"][other]["games"], 1)
+	Profile.remove_friend(data, other)
+	_check("removed", Profile.is_friend(data, other), false)
+	_check("saved uid stays", Profile.load_data()["uid"], Profile.load_data()["uid"])
+	_check("uid made", Profile.valid_uid(Profile.load_data()["uid"]), true)
 	for look in Catalog.LOOKS:
 		_check("model " + look["id"], ResourceLoader.exists("res://characters/" + look["model"] + ".glb"), true)
 

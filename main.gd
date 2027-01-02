@@ -21,11 +21,13 @@ const Profile = preload("res://data/profile.gd")
 const FIRST_BOT_ID: int = 2
 const PresenceScript = preload("res://net/presence.gd")
 const TutorialScript = preload("res://game/tutorial.gd")
+const FriendsScript = preload("res://net/friends.gd")
 
 static var notice: String = ""       # رسالة تبقى بعد العودة للقائمة
 
 var names: Dictionary = {}           # أسماء اللاعبين حسب رقمهم
 var looks: Dictionary = {}           # أشكالهم المختارة حسب رقمهم
+var uids: Dictionary = {}            # معرّفاتهم الثابتة حسب رقمهم
 var world: Node3D
 var players: Node3D
 var hideouts: Node
@@ -37,6 +39,7 @@ var discovery: Node
 var hud: CanvasLayer
 var presence: CanvasLayer
 var tutorial: CanvasLayer
+var friends: CanvasLayer
 # اختصارات لأجزاء الشاشة
 var touch: Control
 var peek: Control
@@ -83,6 +86,10 @@ func _ready() -> void:
 	tutorial.name = "Tutorial"
 	tutorial.main = self
 	add_child(tutorial)
+	friends = FriendsScript.new()
+	friends.name = "Friends"
+	friends.main = self
+	add_child(friends)
 	if notice != "":
 		screen.status.show_message(notice)
 		notice = ""
@@ -273,7 +280,7 @@ func _start_game() -> void:
 	touch.visible = true
 	_spawn(multiplayer.get_unique_id())
 	var data: Dictionary = Profile.load_data()
-	_introduce.rpc(data["name"], data["look_victim"], data["look_hunter"])
+	_introduce.rpc(data["name"], data["look_victim"], data["look_hunter"], data["uid"])
 
 
 func _spawn(id: int, is_bot: bool = false) -> void:
@@ -309,6 +316,7 @@ func _on_peer_left(id: int) -> void:
 		var text: String = Texts.PLAYER_LEFT % name_of(id)
 		game.player_left(id)
 		_despawn(id)
+		friends.forget(id)
 		if not game.active or game.over:
 			screen.status.show_message(text)
 
@@ -319,7 +327,7 @@ func _on_peer_joined(id: int) -> void:
 	_spawn(id)
 	if touch.visible:
 		var data: Dictionary = Profile.load_data()
-		_introduce.rpc_id(id, data["name"], data["look_victim"], data["look_hunter"])
+		_introduce.rpc_id(id, data["name"], data["look_victim"], data["look_hunter"], data["uid"])
 	if multiplayer.is_server():
 		for i in hideouts.spots.size():
 			if hideouts.spots[i].occupant != 0:
@@ -327,7 +335,7 @@ func _on_peer_joined(id: int) -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _introduce(player_name: String, victim_look: String, hunter_look: String) -> void:
+func _introduce(player_name: String, victim_look: String, hunter_look: String, uid: String) -> void:
 	var id: int = multiplayer.get_remote_sender_id()
 	names[id] = player_name.left(16)
 	# لا يُقبل إلا شكل معروف يناسب دوره
@@ -335,6 +343,9 @@ func _introduce(player_name: String, victim_look: String, hunter_look: String) -
 	for pair in [["victim", victim_look], ["hunter", hunter_look]]:
 		chosen[pair[0]] = pair[1] if Catalog.look(pair[1]).get("role", "") == pair[0] else ""
 	looks[id] = chosen
+	uids[id] = uid if Profile.valid_uid(uid) else ""
+	if id != multiplayer.get_unique_id():
+		friends.seen(id)
 	if players.has_node(str(id)):
 		players.get_node(str(id)).set_looks(chosen)
 

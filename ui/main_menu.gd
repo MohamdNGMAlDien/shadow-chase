@@ -14,6 +14,9 @@ const Background = preload("res://ui/night_background.gd")
 const ProfilePage = preload("res://ui/profile_page.gd")
 const StorePage = preload("res://ui/store_page.gd")
 const CollectionPage = preload("res://ui/collection_page.gd")
+const FriendsPage = preload("res://ui/friends_page.gd")
+
+static var view: String = "main"   # main أو friends أو solo، وتبقى بعد الخروج من اللعبة
 
 var victim_count: int = Balance.DEFAULT_BOT_VICTIMS    # للتجربة الفردية
 var round_choice: int = 0
@@ -23,6 +26,9 @@ var join_button: Button
 var page: Control                  # الصفحة المفتوحة فوق القائمة
 var _wallet: Label
 var _level_bar: ProgressBar
+var _views: Dictionary = {}
+var _friends_button: Button
+var _rounds_buttons: Array = []
 
 
 func _ready() -> void:
@@ -34,6 +40,7 @@ func _ready() -> void:
 	add_child(background)
 	_build_actions()
 	_build_profile()
+	show_view(view)
 
 
 func _build_actions() -> void:
@@ -51,12 +58,21 @@ func _build_actions() -> void:
 	title.add_child(Style.label(Texts.SUBTITLE, 22, Style.MUTED))
 	column.add_child(title)
 
-	host_button = _button(column, Texts.HOST, "primary", 34, 86)
-	host_button.pressed.connect(func() -> void: host_requested.emit())
+	var main_view := _view(column, "main")
+	var friends_button := _button(main_view, Texts.WITH_FRIENDS, "primary", 36, 110)
+	friends_button.pressed.connect(show_view.bind("friends"))
+	_button(main_view, Texts.SOLO, "card", 34, 100).pressed.connect(show_view.bind("solo"))
+	_button(main_view, Texts.LEARN, "outline", 26, 72).pressed.connect(func() -> void: learn_requested.emit())
+	_build_friends_view(_view(column, "friends"))
+	_build_solo_view(_view(column, "solo"))
 
+
+func _build_friends_view(box: VBoxContainer) -> void:
+	host_button = _button(box, Texts.HOST, "primary", 34, 86)
+	host_button.pressed.connect(func() -> void: host_requested.emit())
 	var join_row := HBoxContainer.new()
 	join_row.add_theme_constant_override("separation", 12)
-	column.add_child(join_row)
+	box.add_child(join_row)
 	join_button = _button(join_row, Texts.JOIN, "outline", 28, 76)
 	join_button.custom_minimum_size.x = 170
 	join_button.pressed.connect(func() -> void: join_requested.emit())
@@ -65,24 +81,63 @@ func _build_actions() -> void:
 	ip_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Style.input(ip_input, 22)
 	join_row.add_child(ip_input)
+	_friends_button = _button(box, "", "card", 26, 76)
+	_friends_button.pressed.connect(func() -> void: open_page(FriendsPage))
+	_update_friends()
+	_rounds_button(box)
+	_button(box, Texts.BACK, "soft", 24, 60).pressed.connect(show_view.bind("main"))
 
+
+func _build_solo_view(box: VBoxContainer) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	column.add_child(grid)
+	box.add_child(grid)
 	# الشبكة تُملأ من اليسار، فالأول في القراءة العربية يضاف ثانياً
-	_button(grid, Texts.SOLO_HUNTER, "card", 26, 92).pressed.connect(func() -> void: solo_requested.emit(true))
-	_button(grid, Texts.SOLO_VICTIM, "card", 26, 92).pressed.connect(func() -> void: solo_requested.emit(false))
-	var rounds_button := _button(grid, _rounds_text(), "soft", 24, 66)
-	rounds_button.pressed.connect(func() -> void:
-		round_choice = (round_choice + 1) % Balance.ROUND_CHOICES.size()
-		rounds_button.text = _rounds_text())
-	var victims_button := _button(grid, Texts.BOT_VICTIMS % victim_count, "soft", 24, 66)
+	_button(grid, Texts.SOLO_HUNTER, "card", 28, 110).pressed.connect(func() -> void: solo_requested.emit(true))
+	_button(grid, Texts.SOLO_VICTIM, "card", 28, 110).pressed.connect(func() -> void: solo_requested.emit(false))
+	var victims_button := _button(box, Texts.BOT_VICTIMS % victim_count, "soft", 24, 66)
 	victims_button.pressed.connect(func() -> void:
 		victim_count = victim_count % Balance.MAX_VICTIMS + 1
 		victims_button.text = Texts.BOT_VICTIMS % victim_count)
-	_button(column, Texts.LEARN, "outline", 26, 66).pressed.connect(func() -> void: learn_requested.emit())
+	_rounds_button(box)
+	_button(box, Texts.BACK, "soft", 24, 60).pressed.connect(show_view.bind("main"))
+
+
+# زر عدد الجولات يظهر في الوضعين ويبقيان متطابقين
+func _rounds_button(box: VBoxContainer) -> void:
+	var button := _button(box, _rounds_text(), "soft", 24, 66)
+	_rounds_buttons.append(button)
+	button.pressed.connect(func() -> void:
+		round_choice = (round_choice + 1) % Balance.ROUND_CHOICES.size()
+		for other in _rounds_buttons:
+			other.text = _rounds_text())
+
+
+func _view(column: VBoxContainer, id: String) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	column.add_child(box)
+	_views[id] = box
+	return box
+
+
+func show_view(id: String) -> void:
+	view = id
+	for key in _views:
+		_views[key].visible = key == id
+
+
+# زر رجوع الهاتف من «مع الأصدقاء» أو «فردي» يعيد للقائمة الأولى
+func back() -> bool:
+	if not visible or view == "main":
+		return false
+	show_view("main")
+	return true
+
+
+func _update_friends() -> void:
+	_friends_button.text = Texts.MY_FRIENDS % Profile.load_data()["friends"].size()
 
 
 func _build_profile() -> void:
@@ -137,7 +192,8 @@ func open_page(script: GDScript) -> void:
 	page.tree_exited.connect(func() -> void:
 		page = null
 		layer.queue_free()
-		_update_card())
+		_update_card()
+		_update_friends())
 
 
 func close_page() -> bool:

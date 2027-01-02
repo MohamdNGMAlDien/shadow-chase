@@ -30,6 +30,11 @@ func _run() -> void:
 	root.add_child(main)
 	await _frames(20)
 	await _shot("1_menu")
+	main.menu.show_view("solo")
+	await _shot("1_menu_solo")
+	main.menu.show_view("friends")
+	await _shot("1_menu_friends")
+	main.menu.show_view("main")
 	var data: Dictionary = load("res://data/profile.gd").load_data()
 	data.merge({"points": 640, "coins": 95, "rounds": 14, "escapes": 6, "catches": 9, "matches": 3, "wins": 1,
 		"collection": {"gem": 27, "cat": 2, "ruby": 1}}, true)
@@ -71,6 +76,34 @@ func _run() -> void:
 	await _view(0, Vector3(14.5, 0, 24), 0.0, "9_house_corridor")
 	await _view(1, Vector3(17, 0, 20), 0.0, "10_warehouse_hall")
 	await _view(1, Vector3(6, 0, 16), 0.0, "11_warehouse_room")
+	# الأصدقاء: غرفة انتظار فيها طلب صداقة، ثم النتائج، ثم صفحة الأصدقاء
+	main.queue_free()
+	await _frames(5)
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(10)
+	main._host()
+	for entry in [[2, "سالم", "00000000000000a2"], [3, "أحمد", "00000000000000a3"]]:
+		main._spawn(entry[0])
+		main.names[entry[0]] = entry[1]
+		main.uids[entry[0]] = entry[2]
+		main.looks[entry[0]] = {"victim": "rogue", "hunter": ""}
+	main.friends._add(3)
+	main.friends.incoming[2] = true
+	await _frames(30)
+	await _shot("21_lobby_request")
+	main.friends.incoming.clear()
+	main.game.start_round.rpc(1, 6.0, {}, [1], 0, 5, 2, 0)
+	await _frames(20)
+	main.game._finish.rpc("فاز الصياد!")
+	await _frames(20)
+	await _shot("22_results_friends")
+	main.menu.visible = true
+	main.menu.open_page(load("res://ui/friends_page.gd"))
+	await _frames(30)
+	await _shot("23_friends_page")
+	main.multiplayer.multiplayer_peer.close()
+	main.multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	# التدريب: المفتاح على الأرض، ثم المنطقة الآمنة وحركة النصر
 	main.queue_free()
 	await _frames(5)

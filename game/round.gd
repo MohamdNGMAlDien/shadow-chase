@@ -521,6 +521,8 @@ func _finish(text: String) -> void:
 		main.screen.rematch_button.visible = true
 		multiplayer.multiplayer_peer.refuse_new_connections = false
 	award()
+	if not training and bots.is_empty():
+		main.friends.round_played()
 	_show_board()
 
 

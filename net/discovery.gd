@@ -5,6 +5,7 @@ extends Node
 const Texts = preload("res://config/texts.gd")
 const Transport = preload("res://net/transport.gd")
 const Style = preload("res://ui/style.gd")
+const Profile = preload("res://data/profile.gd")
 const PORT: int = 7778
 const TAG: String = "SHADOWCHASE1"
 const EVERY: float = 1.0
@@ -13,7 +14,7 @@ const MAX_SHOWN: int = 3
 
 var main
 var panel: VBoxContainer
-var rooms: Dictionary = {}       # العنوان: {name, players, age}
+var rooms: Dictionary = {}       # العنوان: {name, players, uid, age}
 var _listener: PacketPeerUDP
 var _sender: PacketPeerUDP
 var _info: Label
@@ -44,7 +45,7 @@ func build(layer: CanvasLayer) -> void:
 
 
 func _process(delta: float) -> void:
-	var searching: bool = main.menu.visible
+	var searching: bool = main.menu.visible and main.menu.view == "friends"
 	panel.visible = searching
 	if searching:
 		_listen(delta)
@@ -70,7 +71,7 @@ func _announce(delta: float) -> void:
 		_sender = PacketPeerUDP.new()
 		_sender.set_broadcast_enabled(true)
 	var player_name: String = str(main.names.get(1, Texts.DEFAULT_NAME)).replace("|", " ")
-	var packet: PackedByteArray = (TAG + "|" + str(main.players.get_child_count()) + "|" + player_name).to_utf8_buffer()
+	var packet: PackedByteArray = (TAG + "|" + str(main.players.get_child_count()) + "|" + player_name + "|" + str(main.uids.get(1, ""))).to_utf8_buffer()
 	# بعض الهواتف لا تمرر العنوان العام من نقطة الاتصال، فنرسل لكل شبكة فرعية أيضاً
 	var targets: Array = ["255.255.255.255"]
 	for address in Transport.local_addresses():
@@ -92,8 +93,8 @@ func _listen(delta: float) -> void:
 	while _listener.get_available_packet_count() > 0:
 		var parts: PackedStringArray = _listener.get_packet().get_string_from_utf8().split("|")
 		var address: String = _listener.get_packet_ip()
-		if parts.size() == 3 and parts[0] == TAG and address.is_valid_ip_address():
-			rooms[address] = {"name": parts[2].left(16), "players": parts[1].to_int(), "age": 0.0}
+		if parts.size() == 4 and parts[0] == TAG and address.is_valid_ip_address():
+			rooms[address] = {"name": parts[2].left(16), "players": parts[1].to_int(), "uid": parts[3], "age": 0.0}
 	for address in rooms.keys():
 		rooms[address]["age"] += delta
 		if rooms[address]["age"] > FORGET:
@@ -103,13 +104,20 @@ func _listen(delta: float) -> void:
 
 func _refresh() -> void:
 	_info.text = Texts.SEARCHING if rooms.is_empty() else Texts.ROOMS
+	var friends: Dictionary = Profile.load_data()["friends"] if not rooms.is_empty() else {}
+	# غرف الأصدقاء أولاً
 	var found: Array = rooms.keys()
+	found.sort_custom(func(a, b): return friends.has(rooms[a]["uid"]) and not friends.has(rooms[b]["uid"]))
 	for i in _buttons.size():
 		var button: Button = _buttons[i]
 		button.visible = i < found.size()
 		if button.visible:
 			var room: Dictionary = rooms[found[i]]
-			button.text = Texts.JOIN_ROOM % [room["name"], room["players"]]
+			var friend: bool = friends.has(room["uid"])
+			button.text = (Texts.FRIEND_ROOM if friend else Texts.JOIN_ROOM) % [room["name"], room["players"]]
+			if button.get_meta("friend", false) != friend:
+				button.set_meta("friend", friend)
+				Style.button(button, "primary" if friend else "outline", 24)
 			button.disabled = main.menu.join_button.disabled
 			button.set_meta("address", found[i])
 
