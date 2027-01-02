@@ -37,6 +37,8 @@ var my_zone: Node3D = null
 # عند المضيف فقط
 var keys_spawned: bool = false
 var zones: Dictionary = {}
+var zone_wait: Dictionary = {}       # من أخذ مفتاحاً وينتظر ظهور منطقته
+var zone_move: Dictionary = {}       # الوقت الباقي قبل انتقال منطقة كل لاعب
 
 # عند المضيف فقط
 var pending_victim: int = 0
@@ -119,6 +121,8 @@ func _reset() -> void:
 	safe.clear()
 	key_holders.clear()
 	zones.clear()
+	zone_wait.clear()
+	zone_move.clear()
 	escaped.clear()
 	bot_ai.reset()
 	keys_spawned = false
@@ -229,6 +233,8 @@ func _update_status() -> void:
 		note = Texts.YOU_ARE_SAFE
 	elif my_zone != null:
 		note = Texts.GO_TO_LIGHT
+	elif key_holders.has(id) and id != hunter_id:
+		note = Texts.WAIT_ZONE
 	elif keys.size() > 0 and id != hunter_id:
 		note = Texts.TAKE_KEY
 	else:
@@ -257,7 +263,7 @@ func _host_update(delta: float) -> void:
 	elif time_left <= 0.0:
 		_finish.rpc(Texts.TIME_UP % _result_text())
 	if not over:
-		_update_goals()
+		_update_goals(delta)
 	if not over and not training:
 		_check_end()
 	if not bots.is_empty() and not over and not training:
@@ -559,7 +565,7 @@ func _victims() -> Array:
 
 
 # المضيف: توزيع المفاتيح ثم مراقبة التقاطها والوصول للمناطق
-func _update_goals() -> void:
+func _update_goals(delta: float) -> void:
 	if training and not keys_spawned:
 		return
 	if not keys_spawned:
@@ -582,6 +588,7 @@ func _update_goals() -> void:
 		var victims: Array = _victims()
 		_spawn_keys.rpc(key_points.slice(0, victims.size()))
 		return
+	_update_zones(delta)
 	for id in _victims():
 		var player = _player(id)
 		if is_done(id) or player.hidden_in != null or id == pending_victim:
@@ -592,19 +599,44 @@ func _update_goals() -> void:
 		# في النهاية تظهر المنطقة حتى لمن لم يجد المفتاح
 		if final_phase and not key_holders.has(id):
 			key_holders[id] = true
-			_assign_zone(id, player.position)
-			if not bots.has(id):
-				_show_zone.rpc_id(id, zones[id])
+			_open_zone(id, player.position)
 		if not key_holders.has(id):
 			for i in keys.size():
 				if keys[i] != null and _flat_distance(player.position, keys[i].position) < Balance.PICK_DISTANCE:
-					_assign_zone(id, keys[i].position)
+					var spot: Vector3 = keys[i].position
 					_key_taken.rpc(i, id)
-					if not bots.has(id):
-						_show_zone.rpc_id(id, zones[id])
+					if training:
+						_open_zone(id, spot)
+					else:
+						zone_wait[id] = Balance.ZONE_DELAY
 					break
-		elif absf(player.position.x - zones[id].x) < Balance.ZONE_HALF.x and absf(player.position.z - zones[id].z) < Balance.ZONE_HALF.y:
+		elif zones.has(id) and absf(player.position.x - zones[id].x) < Balance.ZONE_HALF.x and absf(player.position.z - zones[id].z) < Balance.ZONE_HALF.y:
+			zone_move.erase(id)
 			_reached_safety.rpc(id)
+
+
+# ظهور المناطق المنتظرة ثم انتقالها. لا انتقال في آخر الجولة حتى يبقى الوصول ممكناً
+func _update_zones(delta: float) -> void:
+	for id in _victims():
+		if is_done(id):
+			continue
+		var position: Vector3 = _player(id).position
+		if zone_wait.has(id):
+			zone_wait[id] -= delta
+			if zone_wait[id] <= 0.0 or final_phase:
+				zone_wait.erase(id)
+				_open_zone(id, position)
+		elif zone_move.has(id) and not final_phase and not training:
+			zone_move[id] -= delta
+			if zone_move[id] <= 0.0:
+				_open_zone(id, position, true)
+
+
+func _open_zone(id: int, from: Vector3, moved: bool = false) -> void:
+	_assign_zone(id, from)
+	zone_move[id] = Balance.ZONE_MOVE
+	if not bots.has(id):
+		_show_zone.rpc_id(id, zones[id], moved)
 
 
 # منطقة بعيدة مشياً عن المكان المعطى، وغير محجوزة للاعب آخر
@@ -806,12 +838,17 @@ func _key_taken(index: int, victim: int) -> void:
 		keys[index].queue_free()
 		keys[index] = null
 	if victim == _local_id():
-		_say(Texts.ZONE_APPEARED)
+		_say(Texts.KEY_TAKEN)
 
 
 # يصل لصاحب المنطقة فقط
 @rpc("authority", "call_local", "reliable")
-func _show_zone(pos: Vector3) -> void:
+func _show_zone(pos: Vector3, moved: bool) -> void:
+	if my_zone != null:
+		my_zone.queue_free()
+	_say(Texts.ZONE_MOVED if moved else Texts.ZONE_APPEARED, 2.5)
+	if moved:
+		main.senses.sting.play()
 	my_zone = Markers.make_zone()
 	my_zone.position = pos
 	main.add_child(my_zone)

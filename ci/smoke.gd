@@ -69,6 +69,51 @@ func _training(role: String) -> bool:
 	return ok
 
 
+# المنطقة تتأخر بعد المفتاح، ثم تنتقل، ولا تنتقل في آخر الجولة
+func _zones() -> bool:
+	var main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main.menu.victim_count = 1
+	main._solo(false)
+	var game = main.game
+	var me = main.players.get_node("1")
+	main.players.get_node("2").freeze(999.0)
+	game.wait_left = 0.0
+	game.time_left = game.round_length - 20.0
+	for i in 10:
+		await physics_frame
+	me.position = game.keys[0].position + Vector3(0, 0.1, 0)
+	for i in 10:
+		await physics_frame
+	var waiting: bool = game.key_holders.has(1) and game.my_zone == null and game.zone_wait.has(1)
+	game.zone_wait[1] = 0.05
+	for i in 10:
+		await physics_frame
+	var shown: bool = game.my_zone != null
+	var first: Vector3 = game.zones.get(1, Vector3.ZERO)
+	game.zone_move[1] = 0.05
+	for i in 10:
+		await physics_frame
+	var moved: bool = game.zones.get(1, Vector3.ZERO) != first and game.my_zone != null and game.my_zone.position == game.zones[1]
+	game.time_left = 20.0
+	for i in 10:
+		await physics_frame
+	var last: Vector3 = game.zones[1]
+	game.zone_move[1] = 0.05
+	for i in 10:
+		await physics_frame
+	var stays: bool = game.zones[1] == last
+	main.queue_free()
+	for i in 5:
+		await process_frame
+	if not (waiting and shown and moved and stays):
+		printerr("SMOKE FAIL: zones ", [waiting, shown, moved, stays])
+		return false
+	print("zones ok")
+	return true
+
+
 # يشغّل كل مرحلة قليلاً ثم ينهيها بفوز مصطنع، ويتأكد من حفظ النجوم
 func _missions() -> bool:
 	var data: Dictionary = Profile.load_data()
@@ -143,6 +188,9 @@ func _run() -> void:
 			quit(1)
 			return
 	print("training ok")
+	if not await _zones():
+		quit(1)
+		return
 	Engine.time_scale = 4.0
 	if not await _missions():
 		quit(1)

@@ -51,6 +51,8 @@ const DIFFICULTY: Dictionary = {
 	"easy": {"pace": 0.82, "sight": 7.0, "dodge_window": 1.8, "listen": 1.4, "hide": 15.0, "bot_dodge": 0.35, "keys_at": 0.5},
 }
 const TRAINING_REWARD: int = 20    # عملات أول إتمام لكل تدريب
+const ZONE_DELAY: float = 10.0     # بين أخذ المفتاح وظهور المنطقة
+const ZONE_MOVE: float = 30.0      # تنتقل المنطقة كل هذه المدة، ولا تنتقل في آخر الجولة
 const ZONE_HALF := Vector2(0.9, 0.7)   # نصف مستطيل المنطقة الآمنة
 
 # ---------- الأغراض والمناطق ----------

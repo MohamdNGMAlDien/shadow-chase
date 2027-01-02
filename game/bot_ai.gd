@@ -162,12 +162,12 @@ func _hide(bot, id: int) -> void:
 	var hunter = game._player(game.hunter_id)
 	bot.is_crouching = bot.position.distance_to(hunter.position) < 7.0 and not game.escaped.has(id)
 	if game.keys_spawned:
-		if game.key_holders.has(id):
+		if game.zones.has(id):
 			_steer(bot, game.zones[id])
 			return
 		# أقرب مفتاح إليه
 		var best = null
-		for key in game.keys:
+		for key in (game.keys if not game.key_holders.has(id) else []):
 			if key != null and (best == null or _flat_distance(bot.position, key.position) < _flat_distance(bot.position, best.position)):
 				best = key
 		if best != null:
