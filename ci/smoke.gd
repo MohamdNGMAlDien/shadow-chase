@@ -79,7 +79,7 @@ func _missions() -> bool:
 		root.add_child(main)
 		await process_frame
 		main.start_mission(level["id"])
-		for i in 1200:
+		for i in 300:
 			await physics_frame
 		var game = main.game
 		if not game.over:

@@ -563,7 +563,11 @@ func _update_goals() -> void:
 	if training and not keys_spawned:
 		return
 	if not keys_spawned:
-		if wait_left > 0.0 or time_left > round_length - Balance.KEY_DELAY:
+		# حين تكون أنت الصياد في مهمة سهلة لا تظهر المفاتيح إلا بعد جزء من الوقت
+		var delay: float = Balance.KEY_DELAY
+		if not mission.is_empty() and not bots.has(hunter_id):
+			delay = round_length * tune("keys_at", 0.0)
+		if wait_left > 0.0 or time_left > round_length - delay:
 			return
 		keys_spawned = true
 		# القطع تظهر مع المفاتيح، حين يصير أخذها ممكناً. أكثر كلما كثر الضحايا
