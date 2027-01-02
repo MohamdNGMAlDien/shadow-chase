@@ -13,6 +13,7 @@ const WorldScript = preload("res://world/world.gd")
 const PlayerScript = preload("res://player/player.gd")
 const SpectateScript = preload("res://player/spectate.gd")
 const Transport = preload("res://net/transport.gd")
+const Style = preload("res://ui/style.gd")
 const Missions = preload("res://config/missions.gd")
 const MainMenu = preload("res://ui/main_menu.gd")
 const DiscoveryScript = preload("res://net/discovery.gd")
@@ -50,6 +51,8 @@ var menu: Control
 
 
 func _ready() -> void:
+	# الخط نفسه لكل نص لا يحدد خطه
+	ThemeDB.get_default_theme().default_font = Style.font()
 	# التصميم ثابت المواضع: لا ينقلب على الهواتف التي لغتها عربية
 	get_tree().root.set_layout_direction(Window.LAYOUT_DIRECTION_LTR)
 	_build_world()

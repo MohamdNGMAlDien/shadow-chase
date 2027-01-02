@@ -13,7 +13,7 @@ const MUTED := Color("a7b0d6")
 const SAFE := Color("4fd18b")
 const DANGER := Color("e5533d")
 
-# خط Cairo (رخصة OFL)، متغير الوزن. وخط النصوص الافتراضي نفسه في fonts/cairo_ui.tres
+# خط Cairo (رخصة OFL)، متغير الوزن. ويجعله main.gd خط اللعبة كلها
 const FONT: FontFile = preload("res://fonts/Cairo.ttf")
 const WEIGHT: int = 0x77676874   # محور الوزن wght
 
