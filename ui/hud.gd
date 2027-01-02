@@ -161,6 +161,8 @@ func _process(_delta: float) -> void:
 	if help.visible:
 		var hunting: bool = multiplayer.get_unique_id() == game.hunter_id
 		var body: String = Texts.HUNTER_HELP if hunting else Texts.VICTIM_HELP
+		if game.devices.used():
+			body = Texts.HUNTER_HELP_GEN if hunting else Texts.VICTIM_HELP_GEN
 		if not game.mission.is_empty():
 			body = "\n".join(game.mission["goals"].map(func(entry): return "•  " + Texts.goal(entry)))
 		help.set_text(Texts.YOU_HUNTER if hunting else Texts.YOU_VICTIM, body)

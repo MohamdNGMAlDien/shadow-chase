@@ -53,6 +53,16 @@ const DIFFICULTY: Dictionary = {
 const TRAINING_REWARD: int = 20    # عملات أول إتمام لكل تدريب
 const ZONE_DELAY: float = 10.0     # بين أخذ المفتاح وظهور المنطقة
 const ZONE_MOVE: float = 30.0      # تنتقل المنطقة كل هذه المدة، ولا تنتقل في آخر الجولة
+# ---------- المولدات (الخرائط التي فيها generators) ----------
+const GEN_DELAY: float = 90.0      # بعد انطلاق الصياد: اختباء وهروب فقط
+const GEN_TIME: float = 6.0        # ضغط متواصل لتشغيل مولد، ويُحفظ التقدم
+const GEN_REACH: float = 1.7
+const GEN_HEARD: float = 22.0      # مسافة سماع الصياد للمولد
+const GEN_FINAL: float = 60.0      # في آخر الجولة تفتح المنطقة على أي حال
+const SAB_TIME: float = 3.0
+const SAB_COOLDOWN: float = 30.0
+const ZONE_OPEN: float = 30.0
+const ZONE_CLOSED: float = 10.0
 const ZONE_HALF := Vector2(0.9, 0.7)   # نصف مستطيل المنطقة الآمنة
 
 # ---------- الأغراض والمناطق ----------
@@ -93,3 +103,9 @@ static func extra_hiding(victims: int) -> int:
 
 static func item_count(victims: int, available: int) -> int:
 	return mini(maxi(MIN_ITEMS, victims + 3), available)
+
+
+static func generators_needed(victims: int) -> int:
+	if victims >= 6:
+		return 4
+	return 3 if victims >= 3 else 2

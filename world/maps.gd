@@ -160,6 +160,8 @@ const SCHOOL: Dictionary = {
 	"lamps": [Vector2(15.5, 13.5), Vector2(26, 13.5), Vector2(36.5, 13.5), Vector2(15.5, 32.5), Vector2(26, 32.5), Vector2(36.5, 32.5), Vector2(15.5, 23), Vector2(36.5, 23), Vector2(19.5, 7), Vector2(32.5, 7), Vector2(21.5, 39), Vector2(34.5, 39), Vector2(9, 17), Vector2(9, 29), Vector2(43, 17), Vector2(43, 29)],
 	# أعمدة إنارة الساحة، يُخربها الناجي في مرحلة لاحقة
 	"posts": [Vector2(20, 18), Vector2(32, 18), Vector2(20, 28), Vector2(32, 28), Vector2(26, 16.6), Vector2(26, 29.4)],
+	# مواقع المولدات الممكنة
+	"generators": [Vector3(19.5, 0, 5.5), Vector3(32.5, 0, 5.5), Vector3(22, 0, 39), Vector3(32.8, 0, 38), Vector3(9, 0, 21), Vector3(9, 0, 32.5), Vector3(43, 0, 14.5), Vector3(43, 0, 32.5)],
 	"spot_count": 10,
 	"spots": [
 		["wardrobe", Vector3(5.4, 0, 16.5), PI],

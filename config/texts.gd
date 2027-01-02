@@ -7,6 +7,7 @@ const Actions = preload("res://game/actions.gd")
 const ACTIONS: Dictionary = {
 	Actions.DODGE: "تم كشفك!", Actions.CATCH: "أمسكه", Actions.INSPECT: "فحص",
 	Actions.HIDE: "اختبئ", Actions.LEAVE: "اخرج",
+	Actions.REPAIR: "شغّل", Actions.SABOTAGE: "خرّب",
 }
 const CROUCH: String = "انحنِ"
 const STAND: String = "قف"
@@ -190,6 +191,21 @@ const HUNTER_HELP: String = "اقبض عليهم قبل أن ينجوا"
 const VICTIM_HELP: String = "اختبئ، ثم ابحث عن مفتاح على الأرض"
 
 # ---------- أثناء الجولة ----------
+const SURVIVE_FIRST: String = "اختبئ! المولدات بعد %d"
+const GENERATORS_SOON: String = "المولدات بعد %d"
+const GENERATORS_NOW: String = "ظهرت المولدات! اضغط مطولاً لتشغيلها"
+const GENERATORS_HUNTER: String = "ظهرت المولدات! خرّب ما يشغّلونه"
+const RUN_GENERATORS: String = "المولدات %d من %d"
+const GENERATORS_COUNT: String = "العاملة %d من %d"
+const SABOTAGE_WAIT: String = "  •  التخريب بعد %d"
+const GENERATOR_ON: String = "اشتغل مولد! %d من %d"
+const GENERATOR_BROKEN: String = "تعطل مولد! ظهر غيره في مكان آخر"
+const ZONE_OPENED: String = "فُتحت المنطقة الآمنة!"
+const ZONE_SHUT: String = "أُغلقت المنطقة، ستظهر في مكان آخر"
+const ZONE_TIME: String = "المنطقة مفتوحة! %d"
+const ZONE_NEXT: String = "المنطقة تظهر بعد %d"
+const HUNTER_HELP_GEN: String = "اقبض عليهم، وخرّب مولداتهم"
+const VICTIM_HELP_GEN: String = "اختبئ، ثم شغّلوا المولدات لتفتح المنطقة الآمنة"
 const MAP_NAME: String = "الخريطة: %s"
 const HUNTER_WAITS: String = "انتظر... %d"
 const HIDE_NOW: String = "اختبئ! الصياد ينطلق بعد %d"

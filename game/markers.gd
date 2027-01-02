@@ -97,6 +97,46 @@ static func make_zone() -> Node3D:
 	return marker
 
 
+# مولد: صندوق معدني بمصباح يبين حالته
+static func make_generator() -> Node3D:
+	var node := Node3D.new()
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.28, 0.33, 0.4)
+	metal.metallic = 0.4
+	metal.roughness = 0.5
+	var body := BoxMesh.new()
+	body.size = Vector3(0.8, 0.7, 0.55)
+	_part(node, body, Vector3.ONE, Vector3(0, 0.35, 0), metal)
+	for y in [0.2, 0.34, 0.48]:
+		var slot := BoxMesh.new()
+		slot.size = Vector3(0.5, 0.05, 0.58)
+		_part(node, slot, Vector3.ONE, Vector3(0, y, 0), _glow(Color(0.08, 0.09, 0.12)))
+	var pole := BoxMesh.new()
+	pole.size = Vector3(0.07, 0.5, 0.07)
+	_part(node, pole, Vector3.ONE, Vector3(0.28, 0.95, 0), metal)
+	var lamp_material := _glow(Color.WHITE)
+	_part(node, SphereMesh.new(), Vector3(0.22, 0.22, 0.22), Vector3(0.28, 1.28, 0), lamp_material)
+	var block := StaticBody3D.new()
+	block.collision_layer = 8      # يمنع المشي خلاله ولا يحجب الرؤية
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.8, 1.0, 0.55)
+	shape.shape = box
+	shape.position.y = 0.5
+	block.add_child(shape)
+	node.add_child(block)
+	node.set_meta("lamp", lamp_material)
+	node.set_meta("shape", shape)
+	return node
+
+
+# الأرقام حالات game/devices.gd: 0 مخفي، 1 ينتظر، 2 يعمل، 3 معطل
+static func set_generator(node: Node3D, state: int) -> void:
+	node.visible = state != 0
+	node.get_meta("shape").disabled = state == 0
+	node.get_meta("lamp").albedo_color = [Color.BLACK, Color(1.0, 0.65, 0.1), Color(0.25, 1.0, 0.45), Color(0.35, 0.05, 0.05)][state]
+
+
 # الكرة الافتراضية قطرها متر، فيكون المقياس هو الحجم المطلوب
 static func _part(parent: Node3D, mesh: PrimitiveMesh, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()

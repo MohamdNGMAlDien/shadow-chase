@@ -15,6 +15,9 @@ const CROUCH_RADIUS: float = 75.0
 var _crouch: String = ""
 
 var _action: String = ""
+var held: bool = false          # إصبع على زر التفاعل (للضغط المطول)
+var _action_finger: int = -1
+var _progress: float = 0.0
 
 var move: Vector2 = Vector2.ZERO
 var _look: Vector2 = Vector2.ZERO
@@ -27,6 +30,12 @@ var _knob: Vector2 = Vector2.ZERO
 func set_action(text: String) -> void:
 	if text != _action:
 		_action = text
+		queue_redraw()
+
+
+func set_progress(value: float) -> void:
+	if not is_equal_approx(value, _progress):
+		_progress = value
 		queue_redraw()
 
 
@@ -60,6 +69,8 @@ func set_blocked(value: bool) -> void:
 	_look = Vector2.ZERO
 	_move_finger = -1
 	_look_finger = -1
+	held = false
+	_action_finger = -1
 	queue_redraw()
 
 
@@ -75,7 +86,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		# زر التفاعل يستجيب لأي إصبع حتى أثناء المشي
 		if event.pressed and _action != "" and event.position.distance_to(_action_center()) <= _action_radius():
+			_action_finger = event.index
+			held = true
 			action_pressed.emit()
+			return
+		if not event.pressed and event.index == _action_finger:
+			_action_finger = -1
+			held = false
 			return
 		if event.pressed and _crouch != "" and event.position.distance_to(_crouch_center()) <= CROUCH_RADIUS:
 			crouch_pressed.emit()
@@ -117,6 +134,8 @@ func _draw() -> void:
 		draw_circle(center, radius, Style.DANGER if dodging else Style.LAMP)
 		draw_arc(center, radius - 3.0, 0.0, TAU, 64, Style.LAMP_LIGHT, 6.0, true)
 		draw_string(font, center + Vector2(-radius, 13), Texts.ACTIONS[_action], HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, 38, Style.TEXT if dodging else Style.NIGHT)
+		if _progress > 0.0:
+			draw_arc(center, radius + 12.0, -PI / 2.0, -PI / 2.0 + TAU * _progress, 64, Color(0.25, 1.0, 0.45), 10.0, true)
 	# حلقة العصا: ثابتة دليلاً، وتنتقل إلى موضع الإصبع
 	var base: Vector2 = _origin if _move_finger != -1 else Vector2(175, size.y - 165)
 	var knob: Vector2 = _knob if _move_finger != -1 else base

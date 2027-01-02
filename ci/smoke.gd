@@ -6,6 +6,7 @@ const CollectionPage = preload("res://ui/collection_page.gd")
 const FriendsPage = preload("res://ui/friends_page.gd")
 const MissionsPage = preload("res://ui/missions_page.gd")
 const Missions = preload("res://config/missions.gd")
+const Balance = preload("res://config/balance.gd")
 const Maps = preload("res://world/maps.gd")
 # تجربة آلية على GitHub: تشغّل جولات على كل خريطة لكشف الأخطاء البرمجية
 
@@ -115,6 +116,78 @@ func _zones() -> bool:
 	return true
 
 
+# المدرسة: تظهر المولدات بعد المهلة، وتفتح المنطقة حين تعمل، والتخريب يبدل المولد
+func _devices() -> bool:
+	var main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main.multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	main._start_game()
+	main._spawn(2, true)
+	main.game.bots[2] = true
+	var game = main.game
+	var devices = game.devices
+	var me = main.players.get_node("1")
+	var hunter = main.players.get_node("2")
+	game.start_round.rpc(2, 0.0, {}, [2], 2, 5, 1, 0)
+	hunter.freeze(999.0)
+	for i in 10:
+		await physics_frame
+	var early: bool = not devices.active and game.keys.is_empty()
+	game.time_left = game.round_length - Balance.GEN_DELAY - 1.0
+	for i in 20:
+		await physics_frame
+	var started: bool = devices.active and devices.need == 2 and devices.states.count(1) == 2 and not devices.zone_open
+	var first: int = devices.states.find(1)
+	me.position = devices.sites[first] + Vector3(0.9, 0.1, 0)
+	devices.progress[first] = 0.9
+	devices.set_holding(true)
+	for i in 60:
+		await physics_frame
+	var one: bool = devices.states[first] == 2
+	devices.set_holding(false)
+	# الصياد يخرّبه
+	hunter.unfreeze()
+	game.bots.erase(2)
+	hunter.position = devices.sites[first] + Vector3(-0.9, 0.1, 0)
+	me.position = main.world.data["start"] + Vector3(0, 0.1, 0)
+	devices.holding[2] = true
+	for i in 240:
+		await physics_frame
+	var broken: bool = devices.states[first] == 3 and devices.states.count(1) == 2 and devices.cooldown > 0.0
+	devices.holding.clear()
+	game.bots[2] = true
+	hunter.freeze(999.0)
+	for i in devices.states.size():
+		if devices.states[i] == 1:
+			devices.states[i] = 2
+	for i in 20:
+		await physics_frame
+	var opened: bool = devices.zone_open and game.my_zone != null
+	var spot: Vector3 = devices.zone_pos
+	devices.zone_left = 0.05
+	for i in 20:
+		await physics_frame
+	var shut: bool = not devices.zone_open and game.my_zone == null
+	devices.zone_left = 0.05
+	for i in 20:
+		await physics_frame
+	var moved: bool = devices.zone_open and devices.zone_pos != spot
+	me.position = devices.zone_pos + Vector3(0, 0.1, 0)
+	for i in 20:
+		await physics_frame
+	var safe: bool = game.safe.has(1)
+	main.queue_free()
+	for i in 5:
+		await process_frame
+	var all: Array = [early, started, one, broken, opened, shut, moved, safe]
+	if all.has(false):
+		printerr("SMOKE FAIL: devices ", all)
+		return false
+	print("devices ok")
+	return true
+
+
 # يشغّل كل مرحلة قليلاً ثم ينهيها بفوز مصطنع، ويتأكد من حفظ النجوم
 func _missions() -> bool:
 	var data: Dictionary = Profile.load_data()
@@ -198,6 +271,9 @@ func _run() -> void:
 			quit(1)
 			return
 	print("training ok")
+	if not await _devices():
+		quit(1)
+		return
 	if not await _zones():
 		quit(1)
 		return

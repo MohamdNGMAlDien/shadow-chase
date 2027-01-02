@@ -36,6 +36,18 @@ func _draw() -> void:
 	if main.tutorial.target != null:
 		var goal: Vector2 = origin + Vector2(main.tutorial.target.x, main.tutorial.target.z) * cell
 		draw_arc(goal, 9.0, 0, TAU, 20, Style.LAMP, 3.0, true)
+	var devices = game.devices
+	if devices.active:
+		var beat: float = fmod(Time.get_ticks_msec() / 600.0, 1.0)
+		for i in devices.sites.size():
+			var state: int = devices.states[i]
+			if state != 1 and state != 2:
+				continue
+			var at: Vector2 = origin + Vector2(devices.sites[i].x, devices.sites[i].z) * cell
+			var color := Color(0.25, 1.0, 0.45) if state == 2 else Color(1.0, 0.65, 0.1)
+			draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), color, state == 2, -1.0 if state == 2 else 2.0)
+			if devices.busy[i]:
+				draw_arc(at, 7.0 + beat * 8.0, 0, TAU, 24, Color(color, 1.0 - beat), 2.0, true)
 	var me: int = multiplayer.get_unique_id()
 	var hunting: bool = me == game.hunter_id
 	var listening: bool = game.listen_in >= 0.0 or game.reveal_left > 0.0

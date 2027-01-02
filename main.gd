@@ -424,8 +424,13 @@ func _process(_delta: float) -> void:
 		touch.set_crouch("")
 	else:
 		touch.set_crouch(Texts.STAND if player.is_crouching else Texts.CROUCH)
+	var action: String = game.action_for(player) if game.active else ""
+	var working: bool = action == Actions.REPAIR or action == Actions.SABOTAGE
 	if game.active:
-		touch.set_action(game.action_for(player))
+		game.devices.set_holding(working and touch.held)
+	touch.set_progress(game.devices.progress_of(player) if action == Actions.REPAIR else 0.0)
+	if game.active:
+		touch.set_action(action)
 	elif hideouts.spot_of(id) != -1:
 		touch.set_action(Actions.LEAVE)
 	elif hideouts.free_spot_near(player.position) != -1:

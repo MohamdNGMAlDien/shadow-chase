@@ -13,6 +13,7 @@ const BotAI = preload("res://game/bot_ai.gd")
 const Settings = preload("res://data/settings.gd")
 const Profile = preload("res://data/profile.gd")
 const Missions = preload("res://config/missions.gd")
+const Devices = preload("res://game/devices.gd")
 
 var main
 var active: bool = false
@@ -23,6 +24,7 @@ var victim_total: int = 1
 var round_limit: int = 0            # 0 يعني أن يأخذ كل لاعب دور الصياد
 var listen_wait: float = 25.0
 var bot_ai: RefCounted
+var devices: Node
 var wait_left: float = 0.0
 var time_left: float = 0.0
 var message: String = ""
@@ -74,6 +76,10 @@ var reveal_left: float = 0.0
 func _ready() -> void:
 	bot_ai = BotAI.new()
 	bot_ai.game = self
+	devices = Devices.new()
+	devices.name = "Devices"
+	devices.game = self
+	add_child(devices)
 
 
 func _player(id: int):
@@ -125,6 +131,7 @@ func _reset() -> void:
 	zone_move.clear()
 	escaped.clear()
 	bot_ai.reset()
+	devices.reset()
 	keys_spawned = false
 	items_spawned = false
 	final_phase = false
@@ -231,6 +238,8 @@ func _update_status() -> void:
 		note = (Texts.HUNTER_WAITS if id == hunter_id else Texts.HIDE_NOW) % ceili(wait_left)
 	elif safe.has(id):
 		note = Texts.YOU_ARE_SAFE
+	elif devices.used():
+		note = devices.note(id == hunter_id)
 	elif my_zone != null:
 		note = Texts.GO_TO_LIGHT
 	elif key_holders.has(id) and id != hunter_id:
@@ -340,11 +349,15 @@ func action_for(player) -> String:
 			return Actions.NONE
 		if _catch_target(Balance.CATCH_DISTANCE) != 0:
 			return Actions.CATCH
+		if devices.near(player, true) != -1:
+			return Actions.SABOTAGE
 		if main.hideouts.spot_near(player.position, Balance.REACH) != -1:
 			return Actions.INSPECT
 		return Actions.NONE
 	if main.hideouts.spot_of(id) != -1:
 		return Actions.LEAVE
+	if not player.is_frozen() and devices.near(player, false) != -1:
+		return Actions.REPAIR
 	if not player.is_frozen() and main.hideouts.free_spot_near(player.position) != -1:
 		return Actions.HIDE
 	return Actions.NONE
@@ -360,6 +373,8 @@ func press(player) -> bool:
 		_request_catch.rpc_id(1)
 	elif action == Actions.INSPECT:
 		_request_inspect.rpc_id(1)
+	elif action == Actions.REPAIR or action == Actions.SABOTAGE:
+		pass      # ضغط مطول: يتولاه devices.set_holding
 	else:
 		return action == Actions.NONE
 	return true
@@ -568,6 +583,9 @@ func _victims() -> Array:
 func _update_goals(delta: float) -> void:
 	if training and not keys_spawned:
 		return
+	if devices.used():
+		_update_devices(delta)
+		return
 	if not keys_spawned:
 		# حين تكون أنت الصياد في مهمة سهلة لا تظهر المفاتيح إلا بعد جزء من الوقت
 		var delay: float = Balance.KEY_DELAY
@@ -577,12 +595,7 @@ func _update_goals(delta: float) -> void:
 			return
 		keys_spawned = true
 		# القطع تظهر مع المفاتيح، حين يصير أخذها ممكناً. أكثر كلما كثر الضحايا
-		items_spawned = true
-		var spots: Array = main.world.data["item_points"].duplicate()
-		spots.shuffle()
-		var count: int = Balance.item_count(victim_total, spots.size())
-		var golden: int = randi() % count if randf() < Balance.GOLDEN_CHANCE else -1
-		_spawn_items.rpc(spots.slice(0, count), golden, Catalog.rare_ids().pick_random())
+		_place_items()
 		var key_points: Array = main.world.data["key_points"].duplicate()
 		key_points.shuffle()
 		var victims: Array = _victims()
@@ -613,6 +626,37 @@ func _update_goals(delta: float) -> void:
 		elif zones.has(id) and absf(player.position.x - zones[id].x) < Balance.ZONE_HALF.x and absf(player.position.z - zones[id].z) < Balance.ZONE_HALF.y:
 			zone_move.erase(id)
 			_reached_safety.rpc(id)
+
+
+# خرائط المولدات: لا مفاتيح، ومنطقة واحدة للجميع
+func _update_devices(delta: float) -> void:
+	devices.update(delta)
+	if not devices.active:
+		return
+	for id in _victims():
+		var player = _player(id)
+		if is_done(id) or player.hidden_in != null or id == pending_victim:
+			continue
+		for i in items.size():
+			if items[i] != null and _flat_distance(player.position, items[i].position) < Balance.PICK_DISTANCE:
+				_item_taken.rpc(i, id)
+		if devices.inside(player.position):
+			_reached_safety.rpc(id)
+
+
+# بدأت مرحلة الأهداف: تظهر القطع، ويغادر الآليون مخابئهم
+func open_goals() -> void:
+	keys_spawned = true
+	_place_items()
+
+
+func _place_items() -> void:
+	items_spawned = true
+	var spots: Array = main.world.data["item_points"].duplicate()
+	spots.shuffle()
+	var count: int = Balance.item_count(victim_total, spots.size())
+	var golden: int = randi() % count if randf() < Balance.GOLDEN_CHANCE else -1
+	_spawn_items.rpc(spots.slice(0, count), golden, Catalog.rare_ids().pick_random())
 
 
 # ظهور المناطق المنتظرة ثم انتقالها. لا انتقال في آخر الجولة حتى يبقى الوصول ممكناً

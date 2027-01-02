@@ -109,6 +109,12 @@ func _hunt(bot) -> void:
 		else:
 			_steer(bot, last_seen)
 			return
+	# مولد يعمل وانتهت مهلته: يذهب ليخرّبه
+	if game.devices.active and game.devices.cooldown <= 0.0:
+		var index: int = game.devices.nearest(bot.position, true)
+		if index != -1:
+			_operate(bot, game.hunter_id, game.devices.sites[index])
+			return
 	# لا يرى أحداً: يجول ويفحص المخابئ
 	if not has_goal:
 		if points.is_empty():
@@ -124,6 +130,15 @@ func _hunt(bot) -> void:
 			game._try_inspect(game.hunter_id)
 	else:
 		_steer(bot, goal)
+
+
+# يقف عند المولد ويضغط
+func _operate(bot, id: int, site: Vector3) -> void:
+	if _flat_distance(bot.position, site) < Balance.GEN_REACH - 0.3:
+		game.devices.holding[id] = true
+		bot.is_crouching = false
+	else:
+		_steer(bot, site)
 
 
 # لكل ضحية آلية قرارها: أغلبهم في المخابئ، والباقون منحنون خلف الأثاث
@@ -162,6 +177,15 @@ func _hide(bot, id: int) -> void:
 	var hunter = game._player(game.hunter_id)
 	bot.is_crouching = bot.position.distance_to(hunter.position) < 7.0 and not game.escaped.has(id)
 	if game.keys_spawned:
+		var devices = game.devices
+		if devices.active:
+			if devices.zone_open:
+				_steer(bot, devices.zone_pos)
+				return
+			var index: int = devices.nearest(bot.position, false)
+			if index != -1:
+				_operate(bot, id, devices.sites[index])
+				return
 		if game.zones.has(id):
 			_steer(bot, game.zones[id])
 			return

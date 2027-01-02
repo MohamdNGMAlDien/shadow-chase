@@ -108,6 +108,12 @@ func _missions() -> void:
 
 
 func _tiers() -> void:
+	_check("generators 1", Balance.generators_needed(1), 2)
+	_check("generators 5", Balance.generators_needed(5), 3)
+	_check("generators 8", Balance.generators_needed(8), 4)
+	for map in Maps.ALL:
+		if map.has("generators"):
+			_check(map["name"] + " generator sites", map["generators"].size() >= 6, true)
 	_check("3 victims seconds", Balance.round_seconds(3), 180.0)
 	_check("4 victims seconds", Balance.round_seconds(4), 240.0)
 	_check("8 victims seconds", Balance.round_seconds(8), 300.0)

@@ -89,6 +89,27 @@ func _run() -> void:
 	for entry in [[Vector3(26, 0, 27), 0.0, "30_school_yard"], [Vector3(20, 0, 19), -PI * 0.75, "31_school_yard_corner"],
 			[Vector3(16, 0, 13.5), -PI / 2.0, "32_school_corridor"], [Vector3(16, 0, 42), -PI * 0.3, "33_school_gym"]]:
 		await _view(2, entry[0], entry[1], entry[2])
+	# المولدات والمنطقة في المدرسة
+	main.game.start_round.rpc(2, 0.0, {}, [2], 2, 5, 4, 0)
+	await _frames(5)
+	main.game.time_left = main.game.round_length - 91.0
+	await _frames(20)
+	var devices = main.game.devices
+	var gen: int = devices.states.find(1)
+	var player = main.players.get_node("1")
+	player.position = devices.sites[gen] + Vector3(0, 0.1, 1.5)
+	player.pivot.rotation = Vector3(-0.35, 0.0, 0)
+	devices.progress[gen] = 0.6
+	await _frames(30)
+	await _shot("34_generator")
+	for i in devices.states.size():
+		if devices.states[i] == 1:
+			devices.states[i] = 2
+	await _frames(30)
+	player.position = devices.zone_pos + Vector3(0, 0.1, 1.8)
+	devices.zone_open = true
+	await _frames(20)
+	await _shot("35_zone_open")
 	# الأصدقاء: غرفة انتظار فيها طلب صداقة، ثم النتائج، ثم صفحة الأصدقاء
 	main.queue_free()
 	await _frames(5)
