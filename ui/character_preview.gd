@@ -1,15 +1,19 @@
 extends SubViewportContainer
-# عرض شخصية تدور ببطء، للمتجر والملف الشخصي
+# عرض شخصية: تدور ببطء، أو تُلف بالإصبع، أو تبقى صورة ثابتة في المتجر
 
 const Dresser = preload("res://player/dresser.gd")
+const SETTLE: float = 0.5   # وقت تأخذ فيه الشخصية وقفتها قبل تثبيت الصورة
 
+var spin: bool = true
+var draggable: bool = false
+var still: bool = false
 var _stage: SubViewport
 var _holder: Node3D
 
 
 func _ready() -> void:
 	stretch = true
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP if draggable else Control.MOUSE_FILTER_IGNORE
 	_stage = SubViewport.new()
 	_stage.own_world_3d = true
 	_stage.transparent_bg = true
@@ -40,8 +44,22 @@ func show_look(id: String) -> void:
 	var character: Node3D = Dresser.build(id)
 	character.scale = Vector3(0.6, 0.72, 0.62)
 	_holder.add_child(character)
-	_holder.rotation.y = 0.0
+	_holder.rotation.y = 0.35 if still else 0.0
+	if still:
+		get_tree().create_timer(SETTLE).timeout.connect(_freeze)
+
+
+func _freeze() -> void:
+	_stage.render_target_update_mode = SubViewport.UPDATE_ONCE
+	set_process(false)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if draggable and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		spin = false
+		_holder.rotation.y += event.relative.x * 0.012
 
 
 func _process(delta: float) -> void:
-	_holder.rotation.y += delta * 0.6
+	if spin and not still:
+		_holder.rotation.y += delta * 0.6

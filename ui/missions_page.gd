@@ -40,9 +40,7 @@ func fill(data: Dictionary) -> void:
 		who.custom_minimum_size.x = 300
 		who.alignment = BoxContainer.ALIGNMENT_CENTER
 		who.add_theme_constant_override("separation", 0)
-		who.add_child(Style.label("%d. %s" % [i + 1, Texts.LEVEL_NAMES[level["id"]]], 30, Style.LAMP if open else Style.MUTED, true))
-		var role: String = Texts.AS_VICTIM if level["role"] == "victim" else Texts.AS_HUNTER
-		who.add_child(Style.label("%s  •  %s" % [Maps.ALL[level["map"]]["name"], role], 20, Style.MUTED))
+		who.add_child(Style.label("%d. %s" % [i + 1, Maps.ALL[level["map"]]["name"]], 32, Style.LAMP if open else Style.MUTED, true))
 		row.add_child(who)
 	for text in [Texts.MORE_MISSIONS, Texts.NEXT_CHAPTER]:
 		var soon := tile(Style.PANEL_SOFT, 18)

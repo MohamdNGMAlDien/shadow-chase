@@ -4,14 +4,14 @@ extends RefCounted
 
 const LOOKS: Array = [
 	# role: ضحية victim أو صياد hunter
-	{"id": "rogue", "role": "victim", "name": "المقنّع", "model": "Rogue_Hooded", "wash": Color.WHITE, "price": 0},
-	{"id": "mage", "role": "victim", "name": "الساحر", "model": "Mage", "wash": Color.WHITE, "price": 0},
-	{"id": "rogue_rose", "role": "victim", "name": "المقنّع الوردي", "model": "Rogue_Hooded", "wash": Color(1.0, 0.45, 0.72), "price": 40},
-	{"id": "mage_sea", "role": "victim", "name": "ساحر البحر", "model": "Mage", "wash": Color(0.25, 0.75, 0.9), "price": 60},
-	{"id": "rogue_gold", "role": "victim", "name": "المقنّع الذهبي", "model": "Rogue_Hooded", "wash": Color(1.0, 0.78, 0.22), "price": 150},
-	{"id": "barbarian", "role": "hunter", "name": "المطارد", "model": "Barbarian", "wash": Color.WHITE, "price": 0},
-	{"id": "barbarian_red", "role": "hunter", "name": "المطارد الأحمر", "model": "Barbarian", "wash": Color(0.9, 0.25, 0.22), "price": 80},
-	{"id": "barbarian_frost", "role": "hunter", "name": "مطارد الجليد", "model": "Barbarian", "wash": Color(0.55, 0.8, 1.0), "price": 120},
+	{"id": "rogue", "role": "victim", "model": "Rogue_Hooded", "wash": Color.WHITE, "price": 0},
+	{"id": "mage", "role": "victim", "model": "Mage", "wash": Color.WHITE, "price": 0},
+	{"id": "rogue_rose", "role": "victim", "model": "Rogue_Hooded", "wash": Color(1.0, 0.45, 0.72), "price": 40},
+	{"id": "mage_sea", "role": "victim", "model": "Mage", "wash": Color(0.25, 0.75, 0.9), "price": 60},
+	{"id": "rogue_gold", "role": "victim", "model": "Rogue_Hooded", "wash": Color(1.0, 0.78, 0.22), "price": 150},
+	{"id": "barbarian", "role": "hunter", "model": "Barbarian", "wash": Color.WHITE, "price": 0},
+	{"id": "barbarian_red", "role": "hunter", "model": "Barbarian", "wash": Color(0.9, 0.25, 0.22), "price": 80},
+	{"id": "barbarian_frost", "role": "hunter", "model": "Barbarian", "wash": Color(0.55, 0.8, 1.0), "price": 120},
 ]
 
 # ما يُلتقط أثناء اللعب ويظهر في المخزن. rare: يظهر أحدها أحياناً بدل غرض عادي
@@ -27,8 +27,8 @@ const COLLECTIBLES: Array = [
 const ACHIEVEMENTS: Array = [
 	{"name": "أول نجاة", "text": "انجُ مرة", "stat": "escapes", "goal": 1},
 	{"name": "خبير التخفي", "text": "انجُ 10 مرات", "stat": "escapes", "goal": 10},
-	{"name": "أول قبضة", "text": "اقبض على هارب", "stat": "catches", "goal": 1},
-	{"name": "صياد ماهر", "text": "اقبض على 25 هارباً", "stat": "catches", "goal": 25},
+	{"name": "أول قبضة", "text": "اقبض على ناجٍ", "stat": "catches", "goal": 1},
+	{"name": "صياد ماهر", "text": "اقبض على 25 ناجياً", "stat": "catches", "goal": 25},
 	{"name": "جامع البلّور", "text": "التقط 20 بلّورة", "stat": "collect:gem", "goal": 20},
 	{"name": "صائد الكنوز", "text": "اكتشف كل التحف النادرة", "stat": "rares", "goal": 4},
 	{"name": "مواظب", "text": "العب 50 جولة", "stat": "rounds", "goal": 50},

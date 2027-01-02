@@ -16,6 +16,7 @@ var exit_item: Button
 var _sensitivity: Button
 var _sound: Button
 var _vibration: Button
+var _music: Button
 
 
 func _ready() -> void:
@@ -44,7 +45,7 @@ func _ready() -> void:
 	overlay.add_child(center)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(620, 0)
-	box.add_theme_constant_override("separation", 16)
+	box.add_theme_constant_override("separation", 12)
 	center.add_child(box)
 
 	_item(box, Texts.RESUME).pressed.connect(open.bind(false))
@@ -55,6 +56,10 @@ func _ready() -> void:
 	_sound = _item(box, "")
 	_sound.pressed.connect(func() -> void:
 		Settings.sound = (Settings.sound + 1) % Settings.SOUND.size()
+		_changed())
+	_music = _item(box, "")
+	_music.pressed.connect(func() -> void:
+		Settings.music = not Settings.music
 		_changed())
 	_vibration = _item(box, "")
 	_vibration.pressed.connect(func() -> void:
@@ -86,7 +91,7 @@ func _draw_menu_icon() -> void:
 func _item(box: VBoxContainer, text: String) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(0, 90)
+	button.custom_minimum_size = Vector2(0, 82)
 	Style.button(button, "card", 32)
 	box.add_child(button)
 	return button
@@ -101,6 +106,7 @@ func _changed() -> void:
 func _refresh() -> void:
 	_sensitivity.text = Texts.SENSITIVITY % Texts.SENSITIVITY_LEVELS[Settings.sensitivity]
 	_sound.text = Texts.SOUND % Texts.SOUND_LEVELS[Settings.sound]
+	_music.text = Texts.MUSIC % (Texts.ON if Settings.music else Texts.OFF)
 	_vibration.text = Texts.VIBRATION % (Texts.ON if Settings.vibration else Texts.OFF)
 
 

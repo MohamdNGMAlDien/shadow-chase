@@ -47,7 +47,6 @@ func _character(row: Control, data: Dictionary) -> void:
 	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(preview)
 	preview.show_look(current)
-	column.add_child(Style.label(Catalog.look(current)["name"], 24, Style.LAMP))
 	var change := button(Texts.NEXT_LOOK, "outline", 24)
 	change.custom_minimum_size.y = 58
 	change.pressed.connect(func() -> void:

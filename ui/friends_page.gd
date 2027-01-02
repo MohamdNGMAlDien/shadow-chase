@@ -1,7 +1,6 @@
 extends "res://ui/page.gd"
-# قائمة الأصدقاء: الاسم والشخصية وعدد الجولات معاً، مع الحذف بتأكيد
+# قائمة الأصدقاء: الاسم وعدد الجولات معاً، مع الحذف بتأكيد
 
-const Catalog = preload("res://config/catalog.gd")
 
 var _asked: String = ""   # من ضُغط حذفه مرة وينتظر التأكيد
 
@@ -41,10 +40,6 @@ func fill(data: Dictionary) -> void:
 		details.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(details)
 		var who := Style.label(friend["name"], 30, Style.LAMP, true)
-		var look: Dictionary = Catalog.look(friend["look"])
-		if not look.is_empty():
-			who.text += "\n" + look["name"]
-			who.add_theme_font_size_override("font_size", 24)
 		who.custom_minimum_size.x = 280
 		who.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(who)

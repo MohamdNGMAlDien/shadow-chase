@@ -49,11 +49,15 @@ func _run() -> void:
 		await _frames(30)
 		await _shot(entry[1])
 		if entry[0] == "store_page":
-			for id in ["rogue_rose", "rogue_gold", "mage_sea", "barbarian_red", "barbarian_frost"]:
-				main.menu.page._selected = id
-				main.menu.page.refresh()
+			for id in ["rogue_rose", "mage_sea", "barbarian_frost"]:
+				main.menu.page._open(id)
 				await _frames(20)
 				await _shot("15_" + id)
+			main.menu.page._press()
+			await _frames(20)
+			await _shot("15_confirm")
+			main.menu.page._open("")
+			await _frames(3)
 		main.menu.close_page()
 		await _frames(3)
 	main.menu.victim_count = 4
@@ -119,7 +123,7 @@ func _run() -> void:
 	await _frames(30)
 	await _shot("25_mission_start")
 	main.game.safe[1] = true
-	main.game._finish.rpc("نجا الهارب!")
+	main.game._finish.rpc("تمت النجاة!")
 	await _frames(20)
 	await _shot("26_mission_result")
 	# التدريب: المفتاح على الأرض، ثم المنطقة الآمنة وحركة النصر

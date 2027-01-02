@@ -169,12 +169,21 @@ func _pages(main, view: Rect2) -> void:
 				return
 		if script == StorePage:
 			main.menu.page._selected = "rogue_rose"
+			main.menu.page._press()
+			if Profile.load_data()["coins"] != 500:
+				printerr("SMOKE FAIL: bought without confirm")
+				quit(1)
+				return
 			main.menu.page._act()
 			data = Profile.load_data()
 			if data["look_victim"] != "rogue_rose" or data["coins"] != 460:
 				printerr("SMOKE FAIL: could not buy")
 				quit(1)
 				return
+		if script == StorePage and (not main.menu.close_page() or main.menu.page._selected != ""):
+			printerr("SMOKE FAIL: store back")
+			quit(1)
+			return
 		main.menu.close_page()
 		for i in 3:
 			await process_frame
@@ -284,7 +293,7 @@ func _run() -> void:
 	await process_frame
 	# قائمة اللعب وأزرار الإعدادات
 	main.hud.open(true)
-	for button in [main.hud._sensitivity, main.hud._sound, main.hud._vibration]:
+	for button in [main.hud._sensitivity, main.hud._sound, main.hud._music, main.hud._vibration]:
 		for i in 3:
 			button.pressed.emit()
 	await process_frame

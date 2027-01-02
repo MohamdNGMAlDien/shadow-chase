@@ -8,6 +8,7 @@ const SOUND: Array = [0.0, -14.0, -80.0]
 static var sensitivity: int = 1
 static var sound: int = 0
 static var vibration: bool = true
+static var music: bool = true
 
 
 static func look_factor() -> float:
@@ -30,6 +31,7 @@ static func load_data() -> void:
 	sensitivity = clampi(file.get_value("settings", "sensitivity", 1), 0, SENSITIVITY.size() - 1)
 	sound = clampi(file.get_value("settings", "sound", 0), 0, SOUND.size() - 1)
 	vibration = file.get_value("settings", "vibration", true)
+	music = file.get_value("settings", "music", true)
 	apply()
 
 
@@ -38,4 +40,5 @@ static func save_data() -> void:
 	file.set_value("settings", "sensitivity", sensitivity)
 	file.set_value("settings", "sound", sound)
 	file.set_value("settings", "vibration", vibration)
+	file.set_value("settings", "music", music)
 	file.save(PATH)

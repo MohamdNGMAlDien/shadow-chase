@@ -14,6 +14,7 @@ const PlayerScript = preload("res://player/player.gd")
 const SpectateScript = preload("res://player/spectate.gd")
 const Transport = preload("res://net/transport.gd")
 const Style = preload("res://ui/style.gd")
+const MusicScript = preload("res://ui/music.gd")
 const Missions = preload("res://config/missions.gd")
 const MainMenu = preload("res://ui/main_menu.gd")
 const DiscoveryScript = preload("res://net/discovery.gd")
@@ -44,6 +45,7 @@ var hud: CanvasLayer
 var presence: CanvasLayer
 var tutorial: CanvasLayer
 var friends: CanvasLayer
+var music: AudioStreamPlayer
 # اختصارات لأجزاء الشاشة
 var touch: Control
 var peek: Control
@@ -96,6 +98,8 @@ func _ready() -> void:
 	friends.name = "Friends"
 	friends.main = self
 	add_child(friends)
+	music = MusicScript.new()
+	add_child(music)
 	if notice != "":
 		screen.status.show_message(notice)
 		notice = ""
@@ -407,6 +411,7 @@ func _local_player() -> Node3D:
 # ---------- أزرار اللمس ----------
 
 func _process(_delta: float) -> void:
+	music.wanted = menu.visible
 	var player: Node3D = _local_player()
 	if player == null:
 		return

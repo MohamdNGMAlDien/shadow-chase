@@ -211,6 +211,8 @@ func open_page(script: GDScript) -> void:
 func close_page() -> bool:
 	if page == null:
 		return false
+	if page.has_method("back") and page.back():
+		return true
 	page.queue_free()
 	return true
 
